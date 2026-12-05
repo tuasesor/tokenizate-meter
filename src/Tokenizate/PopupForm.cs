@@ -18,9 +18,11 @@ public sealed class PopupForm : Form
     private string? _error;
     private readonly Button _refresh;
     private readonly Button _quit;
+    private readonly Button _widget;
 
     public event EventHandler? RefreshRequested;
     public event EventHandler? QuitRequested;
+    public event EventHandler? WidgetToggleRequested;
 
     public PopupForm()
     {
@@ -36,6 +38,12 @@ public sealed class PopupForm : Form
 
         _refresh = MakeButton("Actualizar", primary: false);
         _quit = MakeButton("Salir", primary: false);
+        _widget = MakeButton("Ocultar widget", primary: false);
+        _refresh.Width = 90;
+        _quit.Width = 64;
+        _widget.Width = 120;
+        _widget.Click += (_, _) => WidgetToggleRequested?.Invoke(this, EventArgs.Empty);
+        Controls.Add(_widget);
         _refresh.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         _quit.Click += (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty);
         Controls.Add(_refresh);
@@ -77,7 +85,10 @@ public sealed class PopupForm : Form
         Location = new Point(wa.Right - Width - 12, wa.Bottom - Height - 12);
         _refresh.Location = new Point(Width - 20 - _quit.Width - 8 - _refresh.Width, Height - 48);
         _quit.Location = new Point(Width - 20 - _quit.Width, Height - 48);
+        _widget.Location = new Point(_refresh.Left - 8 - _widget.Width, Height - 48);
     }
+
+    public void SetWidgetVisible(bool visible) => _widget.Text = visible ? "Ocultar widget" : "Mostrar widget";
 
     public void ShowNearTray()
     {
@@ -101,7 +112,7 @@ public sealed class PopupForm : Form
         TextRenderer.DrawText(g, "Tokenízate", bold, new Point(40, 10), Text1);
         var w = TextRenderer.MeasureText("Tokenízate", bold).Width;
         TextRenderer.DrawText(g, "-meter", Font, new Point(40 + w - 6, 11), Accent);
-        TextRenderer.DrawText(g, "Claude", small, new Rectangle(0, 12, Width - 18, 20), Muted, TextFormatFlags.Right);
+        TextRenderer.DrawText(g, _snap is null ? "Claude" : $"Actualizado {_snap.FetchedAt:t}", small, new Rectangle(0, 12, Width - 18, 20), Muted, TextFormatFlags.Right);
 
         int y = 52;
         var s = _snap;
@@ -140,7 +151,6 @@ public sealed class PopupForm : Form
                 y += 24;
                 foreach (var row in s.Breakdown) { DrawShare(g, row, y); y += 26; }
             }
-            TextRenderer.DrawText(g, $"Actualizado {s.FetchedAt:t}", small, new Point(20, Height - 40), Muted);
         }
 
         using var border = new Pen(Color.FromArgb(60, 255, 255, 255));
@@ -181,9 +191,9 @@ public sealed class PopupForm : Form
         return SevenSegment.StatusFor(s.Worst);
     }
 
-    private static bool IsCritical(string? sev) => sev is "critical" or "error" or "exceeded" or "limited";
+    internal static bool IsCritical(string? sev) => sev is "critical" or "error" or "exceeded" or "limited";
 
-    private static Color? SeverityColor(string? sev) =>
+    internal static Color? SeverityColor(string? sev) =>
         IsCritical(sev) ? Color.FromArgb(240, 80, 70)
         : sev == "warning" ? Color.FromArgb(245, 150, 50)
         : null;

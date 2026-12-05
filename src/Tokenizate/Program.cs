@@ -20,6 +20,9 @@ internal sealed class TrayApp : ApplicationContext
 
     private readonly NotifyIcon _tray;
     private readonly PopupForm _popup = new();
+    private readonly Settings _settings = Settings.Load();
+    private readonly WidgetForm _widget;
+    private readonly ToolStripMenuItem _widgetItem;
     private readonly UsageClient _client = new();
     private readonly System.Windows.Forms.Timer _timer = new();
     private Icon? _currentIcon;
@@ -27,9 +30,12 @@ internal sealed class TrayApp : ApplicationContext
 
     public TrayApp()
     {
+        _widget = new WidgetForm(_settings);
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir detalle", null, (_, _) => _popup.ShowNearTray());
         menu.Items.Add("Actualizar ahora", null, async (_, _) => await RefreshAsync());
+        _widgetItem = new ToolStripMenuItem("Ocultar widget", null, (_, _) => ToggleWidget());
+        menu.Items.Add(_widgetItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Salir", null, (_, _) => ExitThread());
 
@@ -48,6 +54,8 @@ internal sealed class TrayApp : ApplicationContext
 
         _popup.RefreshRequested += async (_, _) => await RefreshAsync();
         _popup.QuitRequested += (_, _) => ExitThread();
+        _popup.WidgetToggleRequested += (_, _) => ToggleWidget();
+        ApplyWidgetVisibility();
 
         _timer.Interval = (int)Interval.TotalMilliseconds;
         _timer.Tick += async (_, _) => await RefreshAsync();
@@ -66,6 +74,7 @@ internal sealed class TrayApp : ApplicationContext
                 (snap.FiveHour?.ResetsAt is { } r ? $" · reinicia {r:h:mm tt}" : "") +
                 (snap.SevenDay is { } w ? $" · semana {Math.Round(w.Percent)} %" : ""));
             _popup.SetData(snap, null);
+            _widget.SetData(snap, null);
             MaybeAlert(snap);
         }
         catch (Exception ex)
@@ -73,8 +82,24 @@ internal sealed class TrayApp : ApplicationContext
             var msg = ex is UsageException ? ex.Message : "No pude consultar el uso. Reviso de nuevo en un minuto.";
             _tray.Text = Truncate("Tokenízate-meter: " + msg);
             _popup.SetData(null, msg);
+            _widget.SetData(null, msg);
             if (_currentIcon is null) SetIcon(null);
         }
+    }
+
+    private void ToggleWidget()
+    {
+        _settings.WidgetVisible = !_settings.WidgetVisible;
+        _settings.Save();
+        ApplyWidgetVisibility();
+    }
+
+    private void ApplyWidgetVisibility()
+    {
+        var v = _settings.WidgetVisible;
+        if (v) _widget.Show(); else _widget.Hide();
+        _widgetItem.Text = v ? "Ocultar widget" : "Mostrar widget";
+        _popup.SetWidgetVisible(v);
     }
 
     private void MaybeAlert(UsageSnapshot snap)
@@ -107,6 +132,7 @@ internal sealed class TrayApp : ApplicationContext
         _tray.Visible = false;
         _tray.Dispose();
         _popup.Dispose();
+        _widget.Dispose();
         _client.Dispose();
         _currentIcon?.Dispose();
         base.ExitThreadCore();
