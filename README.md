@@ -17,6 +17,10 @@ Develop by: **Del-Angel Tecnologías Informáticas**
 |---|---|---|
 | ![Popup](docs/popup.png) | ![Widget](docs/widget.png) | ![Widget en modo blanco](docs/widget-blanco.png) |
 
+Cuando se agota el límite, el ícono muestra **FL** y el popup lo indica con el emoticón 🤬 y la hora de reinicio:
+
+![Popup con el límite agotado](docs/popup-limite.png)
+
 *(Capturas con datos de ejemplo.)*
 
 ## Requisitos

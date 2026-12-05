@@ -31,22 +31,21 @@ internal static class Preview
             projects = ProjectUsage.CollectAsync(cfg.RemoteHost, cfg.RemoteName).GetAwaiter().GetResult();
         }
 
-        var settings = new Settings();
-        using (var popup = new PopupForm(settings))
-        {
-            popup.SetData(snap, null);
-            popup.SetProjects(projects);
-            popup.SetWidgetVisible(true);
-            popup.Location = new Point(-4000, -4000); // fuera de la pantalla
-            popup.Show();
-            Application.DoEvents();
-            using var bmp = new Bitmap(popup.Width, popup.Height);
-            popup.DrawToBitmap(bmp, new Rectangle(0, 0, popup.Width, popup.Height));
-            bmp.Save(Path.Combine(dir, "popup.png"), ImageFormat.Png);
-            popup.Hide();
-        }
+        SavePopup(snap, projects, Path.Combine(dir, "popup.png"));
 
-        if (demo) SaveTray(Path.Combine(dir, "bandeja.png"));
+        if (demo)
+        {
+            SaveTray(Path.Combine(dir, "bandeja.png"));
+
+            // Límite agotado: sesión al 100 %.
+            var now = DateTimeOffset.Now;
+            var full = snap! with
+            {
+                FiveHour = new UsageLimit("Sesión de 5 h", 100, now.AddMinutes(95), "critical"),
+                SevenDay = new UsageLimit("Semanal", 88, now.AddDays(2), "warning"),
+            };
+            SavePopup(full, projects, Path.Combine(dir, "popup-limite.png"));
+        }
 
         foreach (var white in new[] { false, true })
         {
@@ -68,7 +67,22 @@ internal static class Preview
         }
     }
 
-    /// <summary>Franja tipo barra de tareas de Windows 11 con el ícono en tres estados (datos de ejemplo), a 2x.</summary>
+    private static void SavePopup(UsageSnapshot? snap, ProjectReport projects, string file)
+    {
+        using var popup = new PopupForm(new Settings());
+        popup.SetData(snap, null);
+        popup.SetProjects(projects);
+        popup.SetWidgetVisible(true);
+        popup.Location = new Point(-4000, -4000); // fuera de la pantalla
+        popup.Show();
+        Application.DoEvents();
+        using var bmp = new Bitmap(popup.Width, popup.Height);
+        popup.DrawToBitmap(bmp, new Rectangle(0, 0, popup.Width, popup.Height));
+        bmp.Save(file, ImageFormat.Png);
+        popup.Hide();
+    }
+
+    /// <summary>Franja tipo barra de tareas de Windows 11 con el ícono en cuatro estados (datos de ejemplo), a 2x.</summary>
     private static void SaveTray(string file)
     {
         const int W = 420, H = 104, S = 2;
@@ -90,11 +104,11 @@ internal static class Preview
 
         // Flechita de íconos ocultos
         using (var chev = new Pen(Color.FromArgb(220, 220, 220), 1.4f))
-            g.DrawLines(chev, [new PointF(150, 82), new PointF(155, 77), new PointF(160, 82)]);
+            g.DrawLines(chev, [new PointF(128, 82), new PointF(133, 77), new PointF(138, 82)]);
 
-        // Tres estados de ejemplo
-        double[] states = [25, 62, 92];
-        float x = 176;
+        // Cuatro estados de ejemplo: verde, naranja, rojo y agotado (100 % = "FL")
+        double[] states = [25, 62, 92, 100];
+        float x = 150;
         foreach (var pct in states)
         {
             var st = g.Save();
@@ -113,7 +127,7 @@ internal static class Preview
         // Tooltip de ejemplo sobre el ícono del medio
         const string tip = "Sesión 5 h: 62 % · reinicia 4:40 a. m. · Semanal: 48 %";
         var size = g.MeasureString(tip, ui);
-        var rect = new RectangleF(Math.Min(W - size.Width - 18, 216 + 14 - size.Width / 2), 14, size.Width + 12, 24);
+        var rect = new RectangleF(Math.Min(W - size.Width - 18, 190 + 14 - size.Width / 2), 14, size.Width + 12, 24);
         using (var path = TrayIconRenderer.RoundRect(rect, 4))
         using (var bg = new SolidBrush(Color.FromArgb(43, 43, 43)))
         using (var border = new Pen(Color.FromArgb(80, 80, 80)))
