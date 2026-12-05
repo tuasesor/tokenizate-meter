@@ -39,6 +39,10 @@ dotnet publish -c Release
 # El .exe queda en bin\Release\net10.0-windows\win-x64\publish\Tokenizate.exe
 ```
 
+## Créditos
+
+- Emoji: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT). Ver [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ## Licencia
 
 MIT
