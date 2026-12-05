@@ -40,7 +40,7 @@ public sealed class UsageClient : IDisposable
         var req = new HttpRequestMessage(HttpMethod.Get, Endpoint);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-        req.Headers.UserAgent.ParseAdd("tokenizate-meter/0.3");
+        req.Headers.UserAgent.ParseAdd("tokenizate-meter/0.4");
         return _http.SendAsync(req, ct);
     }
 
@@ -73,15 +73,49 @@ public sealed class UsageClient : IDisposable
         using var owned = res;
         if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             throw new UsageException("Tu sesión de Claude Code expiró. Corre: claude auth login");
+        if ((int)res.StatusCode == 429)
+        {
+            // Demasiadas consultas: la API dice cuánto esperar (Retry-After); si no, se usa el respaldo del llamador.
+            var ra = res.Headers.RetryAfter;
+            TimeSpan? wait = ra?.Delta ?? (ra?.Date is { } d ? d - DateTimeOffset.UtcNow : null);
+            throw new RateLimitedException(wait);
+        }
         if (!res.IsSuccessStatusCode)
             throw new UsageException($"Anthropic respondió {(int)res.StatusCode}. Reintento en el siguiente ciclo.");
 
-        await using var stream = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-        return Parse(doc.RootElement);
+        var json = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(json);
+        var snap = Parse(doc.RootElement, DateTimeOffset.Now);
+        SaveCache(json); // la respuesta no contiene secretos
+        return snap;
     }
 
-    internal static UsageSnapshot Parse(JsonElement root)
+    private static string CachePath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tokenizate", "last-usage.json");
+
+    private static void SaveCache(string json)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
+            File.WriteAllText(CachePath, json);
+        }
+        catch (Exception) { /* no es crítico */ }
+    }
+
+    /// <summary>Última lectura guardada, para mostrar algo al arrancar mientras llega la nueva.</summary>
+    public static UsageSnapshot? LoadCached()
+    {
+        try
+        {
+            if (!File.Exists(CachePath)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(CachePath));
+            return Parse(doc.RootElement, new DateTimeOffset(File.GetLastWriteTime(CachePath)));
+        }
+        catch (Exception) { return null; }
+    }
+
+    internal static UsageSnapshot Parse(JsonElement root, DateTimeOffset fetchedAt)
     {
         // Severidad por grupo ("session", "weekly") tomada de limits[] sin modelo.
         var severities = new Dictionary<string, string>();
@@ -134,7 +168,7 @@ public sealed class UsageClient : IDisposable
         }
 
         return new UsageSnapshot(Window("five_hour", "Sesión de 5 h", "session"), Window("seven_day", "Semanal", "weekly"),
-            perModel, breakdown, DateTimeOffset.Now);
+            perModel, breakdown, fetchedAt);
     }
 
     private static string TranslateShare(string name) => name switch
@@ -153,4 +187,11 @@ public sealed class UsageClient : IDisposable
     public void Dispose() => _http.Dispose();
 }
 
-public sealed class UsageException(string message) : Exception(message);
+public class UsageException(string message) : Exception(message);
+
+/// <summary>La API respondió 429 (demasiadas consultas).</summary>
+public sealed class RateLimitedException(TimeSpan? retryAfter)
+    : UsageException("Anthropic pidió esperar antes de volver a consultar.")
+{
+    public TimeSpan? RetryAfter { get; } = retryAfter;
+}

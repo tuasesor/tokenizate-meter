@@ -13,19 +13,36 @@ public sealed class PopupForm : Form
     private static readonly Color Text1 = Color.FromArgb(242, 244, 248);
     private static readonly Color Accent = Color.FromArgb(156, 195, 255);
     private static readonly Color Weekly = Color.FromArgb(127, 178, 255);
+    private static readonly Color Selected = Color.FromArgb(76, 141, 255);
+    private static readonly Color Warn = Color.FromArgb(245, 150, 50);
 
+    private const int SettingsHeight = 124; // sección de ajustes sobre los botones
+
+    private readonly Settings _settings;
     private UsageSnapshot? _snap;
     private string? _error;
+    private bool _syncing;
+
     private readonly Button _refresh;
     private readonly Button _quit;
     private readonly Button _widget;
+    private readonly Button _tabSession;
+    private readonly Button _tabWeekly;
+    private readonly CheckBox _white;
+    private readonly TrackBar _trans;
+    private readonly Label _transValue;
+    private readonly Label _measureLabel;
+    private readonly Label _transLabel;
 
     public event EventHandler? RefreshRequested;
     public event EventHandler? QuitRequested;
     public event EventHandler? WidgetToggleRequested;
+    /// <summary>Cambió la medición, el modo blanco o la transparencia (ya guardado en settings).</summary>
+    public event EventHandler? SettingsChanged;
 
-    public PopupForm()
+    public PopupForm(Settings settings)
     {
+        _settings = settings;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = true;
@@ -36,35 +53,125 @@ public sealed class PopupForm : Form
         Width = 400;
         Height = 330;
 
-        _refresh = MakeButton("Actualizar", primary: false);
-        _quit = MakeButton("Salir", primary: false);
-        _widget = MakeButton("Ocultar widget", primary: false);
-        _refresh.Width = 90;
-        _quit.Width = 64;
-        _widget.Width = 120;
-        _widget.Click += (_, _) => WidgetToggleRequested?.Invoke(this, EventArgs.Empty);
-        Controls.Add(_widget);
+        _refresh = MakeButton("Actualizar", 90);
+        _quit = MakeButton("Salir", 64);
+        _widget = MakeButton("Ocultar widget", 120);
         _refresh.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         _quit.Click += (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty);
-        Controls.Add(_refresh);
-        Controls.Add(_quit);
+        _widget.Click += (_, _) => WidgetToggleRequested?.Invoke(this, EventArgs.Empty);
+
+        // Ajustes
+        _measureLabel = MakeLabel("Medir:");
+        _tabSession = MakeButton("Sesión de 5 h", 118);
+        _tabWeekly = MakeButton("Semanal", 96);
+        _tabSession.Height = _tabWeekly.Height = 28;
+        _tabSession.Click += (_, _) => SetMetric(Metrics.Session);
+        _tabWeekly.Click += (_, _) => SetMetric(Metrics.Weekly);
+
+        _white = new CheckBox
+        {
+            Text = "Widget en modo blanco",
+            ForeColor = Text1,
+            BackColor = Bg,
+            FlatStyle = FlatStyle.Flat,
+            AutoSize = true,
+            Cursor = Cursors.Hand,
+        };
+        _white.CheckedChanged += (_, _) =>
+        {
+            if (_syncing) return;
+            _settings.WidgetWhite = _white.Checked;
+            Changed();
+        };
+
+        _transLabel = MakeLabel("Transparencia del widget");
+        _trans = new TrackBar
+        {
+            Minimum = 0,
+            Maximum = 90,
+            TickFrequency = 10,
+            SmallChange = 5,
+            LargeChange = 10,
+            TickStyle = TickStyle.None,
+            AutoSize = false,
+            Height = 28,
+            Width = 140,
+            BackColor = Bg,
+        };
+        _transValue = MakeLabel("");
+        _trans.ValueChanged += (_, _) =>
+        {
+            _transValue.Text = $"{_trans.Value} %";
+            if (_syncing) return;
+            _settings.WidgetTransparency = _trans.Value;
+            Changed();
+        };
+
+        Controls.AddRange([_refresh, _quit, _widget, _measureLabel, _tabSession, _tabWeekly, _white, _transLabel, _trans, _transValue]);
         Deactivate += (_, _) => Hide();
+        SyncSettings();
     }
 
-    private Button MakeButton(string text, bool primary)
+    private Button MakeButton(string text, int width)
     {
         var b = new Button
         {
             Text = text,
             FlatStyle = FlatStyle.Flat,
-            ForeColor = primary ? Color.FromArgb(11, 18, 32) : Text1,
-            BackColor = primary ? Color.FromArgb(76, 141, 255) : Bg,
+            ForeColor = Text1,
+            BackColor = Bg,
             Height = 34,
-            Width = 96,
+            Width = width,
             Cursor = Cursors.Hand,
         };
         b.FlatAppearance.BorderColor = Color.FromArgb(70, 78, 92);
         return b;
+    }
+
+    private Label MakeLabel(string text) => new()
+    {
+        Text = text,
+        ForeColor = Muted,
+        BackColor = Bg,
+        AutoSize = true,
+        Font = new Font("Segoe UI", 9f),
+    };
+
+    private void SetMetric(string metric)
+    {
+        if (_settings.Metric == metric) return;
+        _settings.Metric = metric;
+        Changed();
+    }
+
+    private void Changed()
+    {
+        _settings.Save();
+        SyncSettings();
+        SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Refleja en los controles lo que hay en settings (también si cambió desde el menú).</summary>
+    public void SyncSettings()
+    {
+        _syncing = true;
+        try
+        {
+            StyleTab(_tabSession, _settings.Metric == Metrics.Session);
+            StyleTab(_tabWeekly, _settings.Metric == Metrics.Weekly);
+            _white.Checked = _settings.WidgetWhite;
+            _trans.Value = Math.Clamp(_settings.WidgetTransparency, _trans.Minimum, _trans.Maximum);
+            _transValue.Text = $"{_trans.Value} %";
+        }
+        finally { _syncing = false; }
+        Invalidate();
+    }
+
+    private static void StyleTab(Button b, bool on)
+    {
+        b.BackColor = on ? Selected : Bg;
+        b.ForeColor = on ? Color.FromArgb(11, 18, 32) : Text1;
+        b.FlatAppearance.BorderColor = on ? Selected : Color.FromArgb(70, 78, 92);
     }
 
     public void SetData(UsageSnapshot? snap, string? error)
@@ -74,7 +181,7 @@ public sealed class PopupForm : Form
         int body = _snap is null ? 40
             : 2 * 48 + _snap.PerModel.Count * 48
               + (_snap.Breakdown.Count > 0 ? 30 + _snap.Breakdown.Count * 26 : 0);
-        Height = 150 + body + (_error is null ? 0 : 40) + 60;
+        Height = 166 + body + (_error is null ? 0 : 40) + SettingsHeight + 60;
         PlaceWindow();
         Invalidate();
     }
@@ -83,9 +190,18 @@ public sealed class PopupForm : Form
     {
         var wa = Screen.PrimaryScreen!.WorkingArea;
         Location = new Point(wa.Right - Width - 12, wa.Bottom - Height - 12);
-        _refresh.Location = new Point(Width - 20 - _quit.Width - 8 - _refresh.Width, Height - 48);
         _quit.Location = new Point(Width - 20 - _quit.Width, Height - 48);
+        _refresh.Location = new Point(_quit.Left - 8 - _refresh.Width, Height - 48);
         _widget.Location = new Point(_refresh.Left - 8 - _widget.Width, Height - 48);
+
+        int top = Height - 48 - SettingsHeight + 8;
+        _measureLabel.Location = new Point(20, top + 6);
+        _tabSession.Location = new Point(84, top);
+        _tabWeekly.Location = new Point(_tabSession.Right + 6, top);
+        _white.Location = new Point(20, top + 40);
+        _transLabel.Location = new Point(20, top + 78);
+        _trans.Location = new Point(190, top + 72);
+        _transValue.Location = new Point(_trans.Right + 6, top + 78);
     }
 
     public void SetWidgetVisible(bool visible) => _widget.Text = visible ? "Ocultar widget" : "Mostrar widget";
@@ -104,11 +220,13 @@ public sealed class PopupForm : Form
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
         using var bold = new Font("Segoe UI Semibold", 10.5f);
         using var small = new Font("Segoe UI", 8.5f);
+        using var smallBold = new Font("Segoe UI Semibold", 8.5f);
+        using var tag = new Font("Segoe UI Semibold", 7.5f);
         using var big = new Font("Segoe UI Semibold", 11.5f);
 
         // Barra de marca
         using (var b = new SolidBrush(Bar)) g.FillRectangle(b, 0, 0, Width, 40);
-        DrawGauge(g, new RectangleF(18, 12, 16, 16), Accent);
+        LineIcons.Gauge(g, new RectangleF(18, 11, 16, 16), Accent);
         TextRenderer.DrawText(g, "Tokenízate", bold, new Point(40, 10), Text1);
         var w = TextRenderer.MeasureText("Tokenízate", bold).Width;
         TextRenderer.DrawText(g, "-meter", Font, new Point(40 + w - 6, 11), Accent);
@@ -116,21 +234,28 @@ public sealed class PopupForm : Form
 
         int y = 52;
         var s = _snap;
-        double pct = s?.FiveHour?.Percent ?? 0;
-        var color = s is null ? Muted : SevenSegment.ColorFor(pct);
+        var metric = _settings.Metric;
+        var sel = s is null ? null : Metrics.Selected(s, metric);
+        var other = s is null ? null : Metrics.Other(s, metric);
+        double pct = sel?.Percent ?? 0;
+        var color = sel is null ? Muted : SevenSegment.ColorFor(pct);
 
-        // Pantallita de reloj con el % de la sesión
+        // Pantallita de reloj con el límite elegido + rótulo debajo
         var chip = new RectangleF(20, y, 104, 46);
         using (var path = TrayIconRenderer.RoundRect(chip, 8))
         using (var b = new SolidBrush(Color.FromArgb(11, 13, 16))) g.FillPath(b, path);
-        var text = s is null ? "--" : ((int)Math.Round(pct)).ToString().PadLeft(3, ' ');
+        var text = sel is null ? "--" : ((int)Math.Round(pct)).ToString().PadLeft(3, ' ');
         SevenSegment.DrawText(g, text, new RectangleF(chip.X + 8, chip.Y + 8, chip.Width - 30, chip.Height - 16), color);
         TextRenderer.DrawText(g, "%", big, new Point((int)chip.Right - 24, (int)chip.Y + 12), color);
+        TextRenderer.DrawText(g, "MIDIENDO: " + Metrics.Tag(metric), tag, new Rectangle((int)chip.X, (int)chip.Bottom + 3, (int)chip.Width, 14),
+            Accent, TextFormatFlags.HorizontalCenter);
 
-        TextRenderer.DrawText(g, s is null ? "Sin datos" : Status(s), big, new Point(136, y + 4), Text1);
-        var sub = s?.FiveHour is null ? "Esperando la primera lectura…" : $"Te queda {100 - (int)Math.Round(pct)} % de la sesión actual";
-        TextRenderer.DrawText(g, sub, small, new Point(137, y + 26), Muted);
-        y += 66;
+        TextRenderer.DrawText(g, s is null ? "Sin datos" : Status(s), big, new Point(136, y + 2), Text1);
+        var sub = sel is null ? "Esperando la primera lectura…" : $"Te queda {100 - (int)Math.Round(pct)} % {Metrics.OfWhat(metric)}";
+        TextRenderer.DrawText(g, sub, small, new Point(137, y + 24), Muted);
+        if (other is not null && other.Percent >= 80)
+            TextRenderer.DrawText(g, $"⚠ {other.Name} {(int)Math.Round(other.Percent)} %", smallBold, new Point(137, y + 42), Warn);
+        y += 82;
 
         if (_error is not null)
         {
@@ -140,9 +265,9 @@ public sealed class PopupForm : Form
 
         if (s is not null)
         {
-            if (s.FiveHour is { } f) { DrawLimit(g, f, SeverityColor(f.Severity) ?? color, y); y += 48; }
-            if (s.SevenDay is { } d) { DrawLimit(g, d, SeverityColor(d.Severity) ?? Weekly, y); y += 48; }
-            foreach (var m in s.PerModel) { DrawLimit(g, m, SeverityColor(m.Severity) ?? Weekly, y); y += 48; }
+            if (s.FiveHour is { } f) { DrawLimit(g, f, SeverityColor(f.Severity) ?? SevenSegment.ColorFor(f.Percent), y, metric == Metrics.Session); y += 48; }
+            if (s.SevenDay is { } d) { DrawLimit(g, d, SeverityColor(d.Severity) ?? Weekly, y, metric == Metrics.Weekly); y += 48; }
+            foreach (var m in s.PerModel) { DrawLimit(g, m, SeverityColor(m.Severity) ?? Weekly, y, false); y += 48; }
 
             if (s.Breakdown.Count > 0)
             {
@@ -153,14 +278,24 @@ public sealed class PopupForm : Form
             }
         }
 
+        // Separador de la sección de ajustes
+        using (var sep = new Pen(Color.FromArgb(55, 255, 255, 255)))
+            g.DrawLine(sep, 20, Height - 48 - SettingsHeight - 2, Width - 20, Height - 48 - SettingsHeight - 2);
+
         using var border = new Pen(Color.FromArgb(60, 255, 255, 255));
         g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
     }
 
-    private void DrawLimit(Graphics g, UsageLimit l, Color fill, int y)
+    private void DrawLimit(Graphics g, UsageLimit l, Color fill, int y, bool measured)
     {
         using var f = new Font("Segoe UI", 9.5f);
         TextRenderer.DrawText(g, l.Name, f, new Point(20, y), Text1);
+        if (measured)
+        {
+            var nw = TextRenderer.MeasureText(g, l.Name, f).Width;
+            using var b = new SolidBrush(Accent);
+            g.FillEllipse(b, 20 + nw + 2, y + 7, 5, 5);
+        }
         var right = $"{(int)Math.Round(l.Percent)} %" + (l.ResetsAt is { } r ? $" · reinicia {FormatReset(r)}" : "");
         TextRenderer.DrawText(g, right, f, new Rectangle(0, y, Width - 20, 20), Muted, TextFormatFlags.Right);
         var track = new RectangleF(20, y + 24, Width - 40, 6);
@@ -200,11 +335,4 @@ public sealed class PopupForm : Form
 
     private static string FormatReset(DateTimeOffset r) =>
         r.Date == DateTimeOffset.Now.Date ? r.ToString("h:mm tt") : r.ToString("ddd h:mm tt");
-
-    private static void DrawGauge(Graphics g, RectangleF r, Color c)
-    {
-        using var pen = new Pen(c, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        g.DrawArc(pen, r.X, r.Y + 2, r.Width, r.Height, 180, 180);
-        g.DrawLine(pen, r.X + r.Width / 2, r.Y + r.Height / 2 + 2, r.X + r.Width * 0.78f, r.Y + r.Height * 0.2f + 2);
-    }
 }

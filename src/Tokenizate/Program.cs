@@ -16,11 +16,16 @@ internal static class Program
 /// <summary>Vive en la bandeja: consulta el uso cada minuto, actualiza el ícono y avisa al 80 % y 95 %.</summary>
 internal sealed class TrayApp : ApplicationContext
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(60);
+    // La consulta de uso tiene límite de frecuencia (429): cada 2 min basta y se espacia más si lo pide.
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(15);
+    private TimeSpan _backoff = Interval;
 
     private readonly NotifyIcon _tray;
-    private readonly PopupForm _popup = new();
     private readonly Settings _settings = Settings.Load();
+    private readonly PopupForm _popup;
+    private readonly ToolStripMenuItem _mSession, _mWeekly, _mWhite;
+    private UsageSnapshot? _last;
     private readonly WidgetForm _widget;
     private readonly ToolStripMenuItem _widgetItem;
     private readonly UsageClient _client = new();
@@ -30,12 +35,20 @@ internal sealed class TrayApp : ApplicationContext
 
     public TrayApp()
     {
+        _popup = new PopupForm(_settings);
         _widget = new WidgetForm(_settings);
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir detalle", null, (_, _) => _popup.ShowNearTray());
         menu.Items.Add("Actualizar ahora", null, async (_, _) => await RefreshAsync());
         _widgetItem = new ToolStripMenuItem("Ocultar widget", null, (_, _) => ToggleWidget());
         menu.Items.Add(_widgetItem);
+        menu.Items.Add(new ToolStripSeparator());
+        _mSession = new ToolStripMenuItem("Medir: Sesión de 5 h", null, (_, _) => SetMetric(Metrics.Session));
+        _mWeekly = new ToolStripMenuItem("Medir: Semanal", null, (_, _) => SetMetric(Metrics.Weekly));
+        _mWhite = new ToolStripMenuItem("Widget en modo blanco", null, (_, _) => { _settings.WidgetWhite = !_settings.WidgetWhite; _settings.Save(); ApplySettings(); });
+        menu.Items.Add(_mSession);
+        menu.Items.Add(_mWeekly);
+        menu.Items.Add(_mWhite);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Salir", null, (_, _) => ExitThread());
 
@@ -55,7 +68,18 @@ internal sealed class TrayApp : ApplicationContext
         _popup.RefreshRequested += async (_, _) => await RefreshAsync();
         _popup.QuitRequested += (_, _) => ExitThread();
         _popup.WidgetToggleRequested += (_, _) => ToggleWidget();
+        _popup.SettingsChanged += (_, _) => ApplySettings();
+        SyncMenu();
         ApplyWidgetVisibility();
+
+        // Mientras llega la primera lectura, se muestra la última guardada.
+        if (UsageClient.LoadCached() is { } cached)
+        {
+            _last = cached;
+            UpdateTray();
+            _popup.SetData(cached, null);
+            _widget.SetData(cached, null);
+        }
 
         _timer.Interval = (int)Interval.TotalMilliseconds;
         _timer.Tick += async (_, _) => await RefreshAsync();
@@ -68,14 +92,24 @@ internal sealed class TrayApp : ApplicationContext
         try
         {
             var snap = await _client.FetchAsync();
-            var pct = snap.FiveHour?.Percent ?? 0;
-            SetIcon(snap.Worst);
-            _tray.Text = Truncate($"Tokenízate-meter: sesión 5 h {Math.Round(pct)} %" +
-                (snap.FiveHour?.ResetsAt is { } r ? $" · reinicia {r:h:mm tt}" : "") +
-                (snap.SevenDay is { } w ? $" · semana {Math.Round(w.Percent)} %" : ""));
+            _last = snap;
+            UpdateTray();
             _popup.SetData(snap, null);
             _widget.SetData(snap, null);
             MaybeAlert(snap);
+            _backoff = Interval;
+            _timer.Interval = (int)Interval.TotalMilliseconds;
+        }
+        catch (RateLimitedException rl)
+        {
+            // Se conserva la última lectura y se espera lo que pida la API (o el doble cada vez, hasta 15 min).
+            _backoff = TimeSpan.FromTicks(Math.Min(MaxBackoff.Ticks, _backoff.Ticks * 2));
+            var wait = rl.RetryAfter is { } ra && ra > TimeSpan.Zero ? ra : _backoff;
+            _timer.Interval = (int)Math.Max(30_000, wait.TotalMilliseconds);
+            var msg = $"Anthropic pidió esperar. Reintento a las {DateTime.Now.Add(wait):h:mm tt}";
+            _popup.SetData(null, msg);
+            _widget.SetData(null, msg);
+            if (_last is null) { _tray.Text = Truncate("Tokenízate-meter: " + msg); if (_currentIcon is null) SetIcon(null); }
         }
         catch (Exception ex)
         {
@@ -85,6 +119,41 @@ internal sealed class TrayApp : ApplicationContext
             _widget.SetData(null, msg);
             if (_currentIcon is null) SetIcon(null);
         }
+    }
+
+    /// <summary>Ícono y tooltip según el límite elegido en "Medir".</summary>
+    private void UpdateTray()
+    {
+        if (_last is not { } snap) return;
+        var m = _settings.Metric;
+        var sel = Metrics.Selected(snap, m);
+        var other = Metrics.Other(snap, m);
+        SetIcon(sel?.Percent);
+        _tray.Text = Truncate($"{Metrics.Label(m)}: {Math.Round(sel?.Percent ?? 0)} %" +
+            (sel?.ResetsAt is { } r ? $" · reinicia {r:h:mm tt}" : "") +
+            (other is not null ? $" · {other.Name}: {Math.Round(other.Percent)} %" : ""));
+    }
+
+    private void SetMetric(string metric)
+    {
+        _settings.Metric = metric;
+        _settings.Save();
+        ApplySettings();
+    }
+
+    private void ApplySettings()
+    {
+        SyncMenu();
+        _popup.SyncSettings();
+        _widget.ApplySettings();
+        UpdateTray();
+    }
+
+    private void SyncMenu()
+    {
+        _mSession.Checked = _settings.Metric == Metrics.Session;
+        _mWeekly.Checked = _settings.Metric == Metrics.Weekly;
+        _mWhite.Checked = _settings.WidgetWhite;
     }
 
     private void ToggleWidget()
