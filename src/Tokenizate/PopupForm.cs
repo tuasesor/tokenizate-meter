@@ -33,6 +33,9 @@ public sealed class PopupForm : Form
     private readonly Label _transValue;
     private readonly Label _measureLabel;
     private readonly Label _transLabel;
+    private readonly PictureBox _mood;
+    private readonly ToolTip _tip = new() { InitialDelay = 200 };
+    private Mood.Level? _moodLevel;
 
     public event EventHandler? RefreshRequested;
     public event EventHandler? QuitRequested;
@@ -110,6 +113,8 @@ public sealed class PopupForm : Form
             Changed();
         };
 
+        _mood = new PictureBox { Size = new Size(44, 44), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Bg, Visible = false };
+        Controls.Add(_mood);
         Controls.AddRange([_refresh, _quit, _widget, _measureLabel, _tabSession, _tabWeekly, _white, _transLabel, _trans, _transValue]);
         Deactivate += (_, _) => Hide();
         SyncSettings();
@@ -167,6 +172,7 @@ public sealed class PopupForm : Form
             _transValue.Text = $"{_trans.Value} %";
         }
         finally { _syncing = false; }
+        UpdateMood();
         Invalidate();
     }
 
@@ -184,6 +190,7 @@ public sealed class PopupForm : Form
         int body = _snap is null ? 40
             : 2 * 48 + _snap.PerModel.Count * 48
               + (_snap.Breakdown.Count > 0 ? 30 + _snap.Breakdown.Count * 26 : 0);
+        UpdateMood();
         Height = 166 + body + (_error is null ? 0 : 40) + SettingsHeight + 60;
         PlaceWindow();
         Invalidate();
@@ -205,6 +212,24 @@ public sealed class PopupForm : Form
         _transLabel.Location = new Point(40, top + 78);
         _trans.Location = new Point(200, top + 72);
         _transValue.Location = new Point(_trans.Right + 6, top + 78);
+        _mood.Location = new Point(Width - 20 - _mood.Width, 50);
+    }
+
+    /// <summary>Emoticón de ánimo según el % del límite que se está midiendo.</summary>
+    private void UpdateMood()
+    {
+        var sel = _snap is null ? null : Metrics.Selected(_snap, _settings.Metric);
+        if (sel is null) { _mood.Visible = false; return; }
+        var level = Mood.For(sel.Percent);
+        if (level != _moodLevel)
+        {
+            var old = _mood.Image;
+            _mood.Image = Mood.Render(level, 88, SevenSegment.ColorFor(sel.Percent));
+            old?.Dispose();
+            _moodLevel = level;
+        }
+        _tip.SetToolTip(_mood, $"Ánimo: {level.Meaning} ({Math.Round(sel.Percent)} % {Metrics.OfWhat(_settings.Metric)})");
+        _mood.Visible = true;
     }
 
     public void SetWidgetVisible(bool visible)
