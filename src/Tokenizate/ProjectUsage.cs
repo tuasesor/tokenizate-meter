@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Tokenizate;
 
-/// <summary>Tokens de un proyecto de Claude Code (entrada + salida + caché) hoy y en los últimos 7 días.</summary>
+/// <summary>Tokens de un proyecto de Claude Code (entrada + salida + escritura de caché; sin lecturas de caché) hoy y en los últimos 7 días.</summary>
 public sealed record ProjectRow(string Name, string Machine, long Today, long Week);
 
 public sealed record ProjectReport(IReadOnlyList<ProjectRow> Rows, string? RemoteProblem, DateTimeOffset At);
@@ -15,7 +15,8 @@ public sealed record ProjectReport(IReadOnlyList<ProjectRow> Rows, string? Remot
 /// </summary>
 public static class ProjectUsage
 {
-    private static readonly string[] Fields = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"];
+    // Sin cache_read_input_tokens: es la relectura barata del contexto y dominaría la cifra.
+    private static readonly string[] Fields = ["input_tokens", "output_tokens", "cache_creation_input_tokens"];
 
     /// <summary>Último error del equipo remoto (para diagnóstico; no contiene secretos).</summary>
     public static string? LastRemoteError { get; private set; }
@@ -142,7 +143,7 @@ public static class ProjectUsage
         if (!project.TryGetProperty(period, out var p) || p.ValueKind != JsonValueKind.Object) return 0;
         long sum = 0;
         foreach (var prop in p.EnumerateObject())
-            if (prop.Value.ValueKind == JsonValueKind.Number) sum += prop.Value.GetInt64();
+            if (prop.Name != "cr" && prop.Value.ValueKind == JsonValueKind.Number) sum += prop.Value.GetInt64(); // sin lecturas de caché
         return sum;
     }
 

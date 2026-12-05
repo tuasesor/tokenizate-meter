@@ -24,6 +24,9 @@ public sealed class Settings
     /// <summary>Cómo se llama el equipo remoto en la lista.</summary>
     public string RemoteName { get; set; } = "Ubuntu";
 
+    /// <summary>Ya se hizo la configuración de la primera ejecución (inicio con Windows y menú Inicio).</summary>
+    public bool FirstRunDone { get; set; }
+
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tokenizate", "settings.json");
 

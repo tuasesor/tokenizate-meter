@@ -5,12 +5,31 @@ namespace Tokenizate;
 /// <summary>Genera capturas del popup y del widget (normal y modo blanco) a partir de la última lectura guardada.</summary>
 internal static class Preview
 {
-    public static void Save(string dir)
+    /// <param name="demo">Datos de ejemplo (para el README), en lugar de los reales.</param>
+    public static void Save(string dir, bool demo = false)
     {
         Directory.CreateDirectory(dir);
-        var snap = UsageClient.LoadCached();
-        var cfg = Settings.Load();
-        var projects = ProjectUsage.CollectAsync(cfg.RemoteHost, cfg.RemoteName).GetAwaiter().GetResult();
+        UsageSnapshot? snap;
+        ProjectReport projects;
+        if (demo)
+        {
+            var now = DateTimeOffset.Now;
+            snap = new UsageSnapshot(
+                new UsageLimit("Sesión de 5 h", 42, now.AddHours(2.5), "normal"),
+                new UsageLimit("Semanal", 81, now.AddDays(2), "warning"),
+                [],
+                [new("claude_code", "Claude Code", 61), new("chat", "Chats", 27), new("cowork", "Cowork", 12), new("other", "Otros", 0)],
+                now.AddMinutes(-1));
+            projects = new ProjectReport(
+                [new("mi-app-web", "Ubuntu", 1_240_000, 5_800_000), new("api-clientes", "Windows", 486_000, 2_100_000), new("scripts", "Windows", 52_000, 300_000)],
+                null, now);
+        }
+        else
+        {
+            snap = UsageClient.LoadCached();
+            var cfg = Settings.Load();
+            projects = ProjectUsage.CollectAsync(cfg.RemoteHost, cfg.RemoteName).GetAwaiter().GetResult();
+        }
 
         var settings = new Settings();
         using (var popup = new PopupForm(settings))

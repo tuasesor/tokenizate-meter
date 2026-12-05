@@ -1,0 +1,34 @@
+# Cambios
+
+## 1.0.0 — 2026-12-05
+
+- "Iniciar con Windows" (activado la primera vez) y acceso directo en el menú Inicio.
+- Uso por proyecto sin contar lecturas de caché.
+- Publicación como un solo `.exe` autocontenido (win-x64).
+- README con capturas e instrucciones; `--preview <carpeta> --demo` para regenerarlas.
+
+## 0.6.0
+
+- Sección "Por proyecto · hoy" en popup y widget: este equipo y, opcionalmente, otro por SSH (Tailscale).
+
+## 0.5.x
+
+- Emoticón de ánimo en el popup según el % usado, con emojis Microsoft Fluent (MIT).
+
+## 0.4.x
+
+- Selector "Medir: Sesión de 5 h | Semanal", modo blanco y transparencia por píxel del widget.
+- Manejo del límite de frecuencia (429) y última lectura guardada.
+- Iconografía de línea en popup y widget.
+
+## 0.3.0
+
+- Widget de escritorio.
+
+## 0.2.0
+
+- Renovación automática de la sesión de Claude Code y desglose "En qué lo usas".
+
+## 0.1.0
+
+- Ícono en la bandeja con dígitos tipo reloj y popup de detalle.

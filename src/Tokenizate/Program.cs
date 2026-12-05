@@ -5,12 +5,12 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        // Herramienta de desarrollo: Tokenizate.exe --preview <carpeta> guarda PNG del popup y del widget
+        // Herramienta de desarrollo: Tokenizate.exe --preview <carpeta> [--demo] guarda PNG del popup y del widget
         // con la última lectura guardada, sin consultar la API.
-        if (args.Length == 2 && args[0] == "--preview")
+        if (args.Length >= 2 && args[0] == "--preview")
         {
             ApplicationConfiguration.Initialize();
-            Preview.Save(args[1]);
+            Preview.Save(args[1], demo: args.Contains("--demo"));
             return;
         }
 
@@ -33,7 +33,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly Settings _settings = Settings.Load();
     private readonly PopupForm _popup;
-    private readonly ToolStripMenuItem _mSession, _mWeekly, _mWhite;
+    private readonly ToolStripMenuItem _mSession, _mWeekly, _mWhite, _mStartup;
     private UsageSnapshot? _last;
     private readonly WidgetForm _widget;
     private readonly ToolStripMenuItem _widgetItem;
@@ -46,6 +46,7 @@ internal sealed class TrayApp : ApplicationContext
 
     public TrayApp()
     {
+        FirstRun();
         _popup = new PopupForm(_settings);
         _widget = new WidgetForm(_settings);
         var menu = new ContextMenuStrip();
@@ -60,6 +61,13 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(_mSession);
         menu.Items.Add(_mWeekly);
         menu.Items.Add(_mWhite);
+        menu.Items.Add(new ToolStripSeparator());
+        _mStartup = new ToolStripMenuItem("Iniciar con Windows", null, (_, _) =>
+        {
+            try { Startup.SetEnabled(!Startup.IsEnabled()); } catch (Exception) { }
+            _mStartup!.Checked = Startup.IsEnabled();
+        });
+        menu.Items.Add(_mStartup);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Salir", null, (_, _) => ExitThread());
 
@@ -165,8 +173,30 @@ internal sealed class TrayApp : ApplicationContext
         UpdateTray();
     }
 
+    /// <summary>Primera vez: inicio con Windows activado y acceso en el menú Inicio. Después, solo se actualiza la ruta.</summary>
+    private void FirstRun()
+    {
+        try
+        {
+            if (!_settings.FirstRunDone)
+            {
+                Startup.SetEnabled(true);
+                Startup.EnsureStartMenuShortcut();
+                _settings.FirstRunDone = true;
+                _settings.Save();
+            }
+            else
+            {
+                Startup.RefreshPath();
+                Startup.EnsureStartMenuShortcut(onlyIfExists: true);
+            }
+        }
+        catch (Exception) { /* no es crítico */ }
+    }
+
     private void SyncMenu()
     {
+        _mStartup.Checked = Startup.IsEnabled();
         _mSession.Checked = _settings.Metric == Metrics.Session;
         _mWeekly.Checked = _settings.Metric == Metrics.Weekly;
         _mWhite.Checked = _settings.WidgetWhite;

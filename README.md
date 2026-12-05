@@ -1,10 +1,21 @@
 # Tokenízate-meter
 
-Medidor del uso de tu suscripción de Claude en la bandeja de Windows. Muestra el % usado con dígitos tipo reloj despertador que cambian de verde a naranja y a rojo, un popup con el detalle (sesión de 5 h, semanal, límites por modelo) y avisos al 80 % y 95 %.
+Medidor del uso de tu suscripción de Claude en la bandeja de Windows.
+
+- **Ícono en la bandeja** con el % usado en dígitos tipo reloj despertador que cambian de verde a naranja y a rojo.
+- **Popup** (clic en el ícono) con el detalle: sesión de 5 h, semanal, en qué lo usas, uso por proyecto y un emoticón de ánimo.
+- **Widget de escritorio** semitransparente que vive detrás de tus ventanas, como parte del fondo de pantalla.
+- **Avisos** de Windows al 80 % y al 95 %.
 
 > Proyecto independiente, no afiliado ni respaldado por Anthropic. "Claude" es marca de Anthropic.
 
 Develop by: **Del-Angel Tecnologías Informáticas**
+
+| Popup | Widget | Widget en modo blanco |
+|---|---|---|
+| ![Popup](docs/popup.png) | ![Widget](docs/widget.png) | ![Widget en modo blanco](docs/widget-blanco.png) |
+
+*(Capturas con datos de ejemplo.)*
 
 ## Requisitos
 
@@ -15,38 +26,88 @@ Develop by: **Del-Angel Tecnologías Informáticas**
   irm https://claude.ai/install.ps1 | iex
   claude auth login
   ```
+  Si después de instalarlo PowerShell no encuentra `claude`, agrega `%USERPROFILE%\.local\bin` a tu PATH o corre `& "$env:USERPROFILE\.local\bin\claude.exe" auth login`.
 
 ## Instalación
 
-1. Descarga `Tokenizate.exe` de la sección **Releases**.
-2. Ábrelo. Aparece un ícono con dos dígitos junto al reloj de Windows.
-3. Clic izquierdo: abre el detalle. Clic derecho: actualizar o salir.
+1. Descarga `Tokenizate.exe` de la sección **Releases** y guárdalo en una carpeta fija (por ejemplo `%LOCALAPPDATA%\Tokenizate`).
+2. Ábrelo. Aparece un ícono con dos dígitos junto al reloj de Windows (si no lo ves, búscalo en la flechita ^ de íconos ocultos y arrástralo a la barra).
+3. La primera vez se activa **Iniciar con Windows** y se crea un acceso en el menú Inicio. Puedes desactivarlo desde el menú del ícono.
+
+No necesita instalar .NET: el `.exe` lo trae incluido.
+
+## Uso
+
+- **Clic izquierdo** en el ícono: abre o cierra el popup.
+- **Clic derecho**: abrir detalle, actualizar, mostrar/ocultar widget, qué medir, modo blanco, iniciar con Windows y salir.
+
+### Qué se mide
+
+En **Medir** eliges **Sesión de 5 h** o **Semanal**. Esa elección manda en los dígitos del ícono, del widget y del popup, y siempre se indica cuál es ("5 H" o "SEMANA"). Si el otro límite pasa de 80 % aparece un aviso pequeño (por ejemplo "⚠ Semanal 81 %"). Los avisos de Windows usan siempre el más alto de los dos.
+
+### Widget
+
+- Se mueve arrastrándolo con el mouse; recuerda su posición.
+- **Modo blanco**: todo el texto, íconos y barras en blanco, para leerse sobre cualquier fondo.
+- **Transparencia del widget** (0–90 %) en el popup: solo el fondo se vuelve transparente, el texto queda sólido.
+- Se oculta o se muestra desde el menú del ícono o el botón del popup.
+
+### Emoticón de ánimo
+
+Arriba a la derecha del popup, según el % que estés midiendo: 😴 0–9 · 🤤 10–19 · 😪 20–29 · 🤨 30–39 · 😟 40–49 · 😣 50–59 · 😖 60–69 · 😫 70–79 · 😡 80–94 · 🤬 95–100.
+
+### En qué lo usas
+
+Reparto de tu uso semanal entre Claude Code, Chats, Cowork y otros, tal como lo reporta Anthropic.
 
 ## Uso por proyecto (opcional, otro equipo por SSH)
 
-El popup y el widget muestran los tokens de hoy por proyecto de Claude Code (entrada + salida + caché), leídos de `~/.claude/projects` de este equipo. Para sumar otro equipo (por ejemplo un Ubuntu en tu red de Tailscale):
+El popup y el widget muestran los tokens de hoy por proyecto de Claude Code (entrada + salida + escritura de caché; no cuenta las lecturas de caché, que son la relectura barata del contexto), leídos de `~/.claude/projects` de este equipo. Para sumar otro equipo (por ejemplo un Ubuntu en tu red de Tailscale):
 
-1. Comprueba que entras sin contraseña: `ssh usuario@100.x.y.z` (llave SSH o Tailscale SSH) y que tiene `python3`.
-2. En `%APPDATA%\Tokenizate\settings.json` pon `"RemoteHost": "usuario@100.x.y.z"` (y opcional `"RemoteName": "Ubuntu"`).
-3. Reinicia Tokenízate-meter.
+1. Comprueba que entras sin contraseña desde PowerShell: `ssh usuario@100.x.y.z` (llave SSH o Tailscale SSH) y que allá existe `python3`.
+2. En `%APPDATA%\Tokenizate\settings.json` agrega `"RemoteHost": "usuario@100.x.y.z"` (y, si quieres, `"RemoteName": "Ubuntu"`).
+3. Cierra y vuelve a abrir Tokenízate-meter.
 
-Cada 5 min ejecuta allá `python3 -` con [scripts/tokenizate-summary.py](scripts/tokenizate-summary.py) por stdin: no instala nada y solo lee los contadores de uso, nunca el texto de las conversaciones.
+Cada 5 min ejecuta allá `python3 -` con [scripts/tokenizate-summary.py](scripts/tokenizate-summary.py) por stdin: no instala nada y solo lee los contadores de uso, nunca el texto de las conversaciones. Si el equipo no responde, verás "⚠ Ubuntu sin conexión" y lo demás sigue funcionando.
+
+El total de tu cuenta (los porcentajes) ya incluye todo lo que usas en cualquier equipo, en el celular y en claude.ai; el detalle por proyecto solo existe para Claude Code.
+
+## Ajustes
+
+Se guardan en `%APPDATA%\Tokenizate\settings.json`:
+
+| Clave | Qué hace |
+|---|---|
+| `Metric` | `"session"` o `"weekly"`: qué límite se mide. |
+| `WidgetVisible`, `WidgetX`, `WidgetY` | Visibilidad y posición del widget. |
+| `WidgetWhite` | Modo blanco del widget. |
+| `WidgetTransparency` | Transparencia del fondo del widget, 0–90. |
+| `RemoteHost`, `RemoteName` | Equipo remoto para el uso por proyecto (vacío = desactivado). |
+
+La última lectura de uso se guarda en `%APPDATA%\Tokenizate\last-usage.json` (no contiene secretos) para mostrar algo al arrancar.
 
 ## Privacidad
 
-- Lee el token de `%USERPROFILE%\.claude\.credentials.json` (o `CLAUDE_CONFIG_DIR`) y lo envía **solo** a `api.anthropic.com`.
-- No guarda, registra ni envía tus datos a ningún otro lugar.
+- Lee el token de `%USERPROFILE%\.claude\.credentials.json` (o `CLAUDE_CONFIG_DIR`) y lo envía **solo** a `api.anthropic.com` (y a `platform.claude.com` para renovarlo cuando vence, igual que Claude Code).
+- Nunca registra ni muestra tokens.
+- No envía tus datos a ningún otro lugar. El uso por proyecto solo lee contadores de tokens.
 
 ## Aviso
 
-La consulta de uso (`/api/oauth/usage`) no está documentada oficialmente por Anthropic y podría cambiar o dejar de funcionar sin aviso.
+La consulta de uso (`/api/oauth/usage`) no está documentada oficialmente por Anthropic y podría cambiar o dejar de funcionar sin aviso. También tiene límite de frecuencia: la app consulta cada 2 min y, si Anthropic pide esperar (error 429), espacia los reintentos hasta 15 min conservando la última lectura.
 
 ## Compilar desde el código
 
 ```powershell
 cd src\Tokenizate
-dotnet publish -c Release
-# El .exe queda en bin\Release\net10.0-windows\win-x64\publish\Tokenizate.exe
+dotnet publish -c Release -o ..\..\publish
+# El .exe queda en publish\Tokenizate.exe
+```
+
+Para regenerar las capturas de este README sin consultar la API:
+
+```powershell
+Tokenizate.exe --preview docs --demo
 ```
 
 ## Créditos
