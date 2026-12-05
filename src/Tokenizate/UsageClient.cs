@@ -4,12 +4,17 @@ using System.Text.Json;
 namespace Tokenizate;
 
 /// <summary>Un límite con su porcentaje usado (0–100) y la hora en que se reinicia.</summary>
-public sealed record UsageLimit(string Name, double Percent, DateTimeOffset? ResetsAt);
+/// <remarks>Severity es la que reporta la API en limits[] ("normal", "warning", …), si viene.</remarks>
+public sealed record UsageLimit(string Name, double Percent, DateTimeOffset? ResetsAt, string? Severity = null);
+
+/// <summary>Una fila de "En qué lo usas": nombre (Claude Code, Chats…) y % del uso semanal.</summary>
+public sealed record UsageShare(string Name, double Percent);
 
 public sealed record UsageSnapshot(
     UsageLimit? FiveHour,
     UsageLimit? SevenDay,
     IReadOnlyList<UsageLimit> PerModel,
+    IReadOnlyList<UsageShare> Breakdown,
     DateTimeOffset FetchedAt)
 {
     /// <summary>El límite más apretado: es el que manda en el color del semáforo.</summary>
@@ -78,14 +83,23 @@ public sealed class UsageClient : IDisposable
 
     internal static UsageSnapshot Parse(JsonElement root)
     {
-        UsageLimit? Window(string prop, string name)
+        // Severidad por grupo ("session", "weekly") tomada de limits[] sin modelo.
+        var severities = new Dictionary<string, string>();
+        if (root.TryGetProperty("limits", out var lim0) && lim0.ValueKind == JsonValueKind.Array)
+            foreach (var l in lim0.EnumerateArray())
+                if (l.TryGetProperty("group", out var g) && g.ValueKind == JsonValueKind.String
+                    && l.TryGetProperty("severity", out var sv) && sv.ValueKind == JsonValueKind.String
+                    && (!l.TryGetProperty("scope", out var sc) || sc.ValueKind != JsonValueKind.Object))
+                    severities[g.GetString()!] = sv.GetString()!;
+
+        UsageLimit? Window(string prop, string name, string group)
         {
             if (!root.TryGetProperty(prop, out var w) || w.ValueKind != JsonValueKind.Object) return null;
             // La API real trae "utilization_precise" (p. ej. 55.5) además de "utilization" redondeado.
             var pct = w.TryGetProperty("utilization_precise", out var up) && up.ValueKind == JsonValueKind.Number
                 ? Math.Clamp(up.GetDouble(), 0, 100)
                 : ReadPercent(w, "utilization");
-            return new UsageLimit(name, pct, ReadDate(w, "resets_at"));
+            return new UsageLimit(name, pct, ReadDate(w, "resets_at"), severities.GetValueOrDefault(group));
         }
 
         var perModel = new List<UsageLimit>();
@@ -100,12 +114,34 @@ public sealed class UsageClient : IDisposable
                     continue;
                 var name = model.TryGetProperty("display_name", out var dn) && dn.ValueKind == JsonValueKind.String
                     ? dn.GetString() ?? "Modelo" : "Modelo";
-                perModel.Add(new UsageLimit(name, ReadPercent(l, "percent"), ReadDate(l, "resets_at")));
+                var sev = l.TryGetProperty("severity", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+                perModel.Add(new UsageLimit(name, ReadPercent(l, "percent"), ReadDate(l, "resets_at"), sev));
             }
         }
 
-        return new UsageSnapshot(Window("five_hour", "Sesión de 5 h"), Window("seven_day", "Semanal"), perModel, DateTimeOffset.Now);
+        // "En qué lo usas": seven_day_breakdown.rows[] → display_name + percent (reparto del uso semanal).
+        var breakdown = new List<UsageShare>();
+        if (root.TryGetProperty("seven_day_breakdown", out var bd) && bd.ValueKind == JsonValueKind.Object
+            && bd.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var r in rows.EnumerateArray())
+            {
+                var name = r.TryGetProperty("display_name", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString() : null;
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                breakdown.Add(new UsageShare(TranslateShare(name), ReadPercent(r, "percent")));
+            }
+            breakdown.Sort((a, b) => b.Percent.CompareTo(a.Percent));
+        }
+
+        return new UsageSnapshot(Window("five_hour", "Sesión de 5 h", "session"), Window("seven_day", "Semanal", "weekly"),
+            perModel, breakdown, DateTimeOffset.Now);
     }
+
+    private static string TranslateShare(string name) => name switch
+    {
+        "Other" => "Otros",
+        _ => name,
+    };
 
     private static double ReadPercent(JsonElement e, string prop) =>
         e.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number ? Math.Clamp(v.GetDouble(), 0, 100) : 0;

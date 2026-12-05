@@ -10,7 +10,7 @@
     <RootNamespace>Tokenizate</RootNamespace>
     <Product>Tokenízate-meter</Product>
     <Company>Del-Angel Tecnologías Informáticas</Company>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- Publicación como un solo .exe -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

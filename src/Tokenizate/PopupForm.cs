@@ -63,7 +63,10 @@ public sealed class PopupForm : Form
     {
         _snap = snap ?? _snap;
         _error = error;
-        Height = 150 + (_snap is null ? 40 : 2 * 48 + _snap.PerModel.Count * 48) + 60;
+        int body = _snap is null ? 40
+            : 2 * 48 + _snap.PerModel.Count * 48
+              + (_snap.Breakdown.Count > 0 ? 30 + _snap.Breakdown.Count * 26 : 0);
+        Height = 150 + body + (_error is null ? 0 : 40) + 60;
         PlaceWindow();
         Invalidate();
     }
@@ -113,7 +116,7 @@ public sealed class PopupForm : Form
         SevenSegment.DrawText(g, text, new RectangleF(chip.X + 8, chip.Y + 8, chip.Width - 30, chip.Height - 16), color);
         TextRenderer.DrawText(g, "%", big, new Point((int)chip.Right - 24, (int)chip.Y + 12), color);
 
-        TextRenderer.DrawText(g, s is null ? "Sin datos" : SevenSegment.StatusFor(s.Worst), big, new Point(136, y + 4), Text1);
+        TextRenderer.DrawText(g, s is null ? "Sin datos" : Status(s), big, new Point(136, y + 4), Text1);
         var sub = s?.FiveHour is null ? "Esperando la primera lectura…" : $"Te queda {100 - (int)Math.Round(pct)} % de la sesión actual";
         TextRenderer.DrawText(g, sub, small, new Point(137, y + 26), Muted);
         y += 66;
@@ -126,9 +129,17 @@ public sealed class PopupForm : Form
 
         if (s is not null)
         {
-            if (s.FiveHour is { } f) { DrawLimit(g, f, color, y); y += 48; }
-            if (s.SevenDay is { } d) { DrawLimit(g, d, Weekly, y); y += 48; }
-            foreach (var m in s.PerModel) { DrawLimit(g, m, Weekly, y); y += 48; }
+            if (s.FiveHour is { } f) { DrawLimit(g, f, SeverityColor(f.Severity) ?? color, y); y += 48; }
+            if (s.SevenDay is { } d) { DrawLimit(g, d, SeverityColor(d.Severity) ?? Weekly, y); y += 48; }
+            foreach (var m in s.PerModel) { DrawLimit(g, m, SeverityColor(m.Severity) ?? Weekly, y); y += 48; }
+
+            if (s.Breakdown.Count > 0)
+            {
+                y += 6;
+                TextRenderer.DrawText(g, "En qué lo usas · esta semana", small, new Point(20, y), Accent);
+                y += 24;
+                foreach (var row in s.Breakdown) { DrawShare(g, row, y); y += 26; }
+            }
             TextRenderer.DrawText(g, $"Actualizado {s.FetchedAt:t}", small, new Point(20, Height - 40), Muted);
         }
 
@@ -147,6 +158,35 @@ public sealed class PopupForm : Form
         var filled = track with { Width = Math.Max(6, track.Width * (float)(l.Percent / 100)) };
         using (var p = TrayIconRenderer.RoundRect(filled, 3)) using (var b = new SolidBrush(fill)) g.FillPath(b, p);
     }
+
+    /// <summary>Barrita compacta: nombre a la izquierda, % a la derecha y barra en medio.</summary>
+    private void DrawShare(Graphics g, UsageShare row, int y)
+    {
+        using var f = new Font("Segoe UI", 9f);
+        TextRenderer.DrawText(g, row.Name, f, new Point(20, y), Text1);
+        TextRenderer.DrawText(g, $"{(int)Math.Round(row.Percent)} %", f, new Rectangle(0, y, Width - 20, 18), Muted, TextFormatFlags.Right);
+        var track = new RectangleF(130, y + 7, Width - 130 - 64, 5);
+        using (var p = TrayIconRenderer.RoundRect(track, 2.5f)) using (var b = new SolidBrush(Track)) g.FillPath(b, p);
+        if (row.Percent <= 0) return;
+        var filled = track with { Width = Math.Max(5, track.Width * (float)(row.Percent / 100)) };
+        using (var p = TrayIconRenderer.RoundRect(filled, 2.5f)) using (var b = new SolidBrush(Accent)) g.FillPath(b, p);
+    }
+
+    /// <summary>Si la API trae severidad, manda sobre el cálculo por porcentaje.</summary>
+    private static string Status(UsageSnapshot s)
+    {
+        var sev = new[] { s.FiveHour?.Severity, s.SevenDay?.Severity }.Concat(s.PerModel.Select(m => m.Severity));
+        if (sev.Any(IsCritical)) return "Límite alcanzado o casi";
+        if (sev.Any(x => x == "warning")) return "Cerca del límite";
+        return SevenSegment.StatusFor(s.Worst);
+    }
+
+    private static bool IsCritical(string? sev) => sev is "critical" or "error" or "exceeded" or "limited";
+
+    private static Color? SeverityColor(string? sev) =>
+        IsCritical(sev) ? Color.FromArgb(240, 80, 70)
+        : sev == "warning" ? Color.FromArgb(245, 150, 50)
+        : null;
 
     private static string FormatReset(DateTimeOffset r) =>
         r.Date == DateTimeOffset.Now.Date ? r.ToString("h:mm tt") : r.ToString("ddd h:mm tt");
