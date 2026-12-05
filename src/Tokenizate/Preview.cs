@@ -46,6 +46,8 @@ internal static class Preview
             popup.Hide();
         }
 
+        if (demo) SaveTray(Path.Combine(dir, "bandeja.png"));
+
         foreach (var white in new[] { false, true })
         {
             var s = new Settings { WidgetWhite = white, WidgetTransparency = 15 };
@@ -64,5 +66,63 @@ internal static class Preview
             }
             canvas.Save(Path.Combine(dir, white ? "widget-blanco.png" : "widget.png"), ImageFormat.Png);
         }
+    }
+
+    /// <summary>Franja tipo barra de tareas de Windows 11 con el ícono en tres estados (datos de ejemplo), a 2x.</summary>
+    private static void SaveTray(string file)
+    {
+        const int W = 420, H = 104, S = 2;
+        using var bmp = new Bitmap(W * S, H * S);
+        using var g = Graphics.FromImage(bmp);
+        g.ScaleTransform(S, S);
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.Clear(Color.FromArgb(24, 28, 36)); // escritorio
+
+        // Barra de tareas
+        const float barY = 56;
+        using (var bar = new SolidBrush(Color.FromArgb(32, 32, 32))) g.FillRectangle(bar, 0, barY, W, H - barY);
+        using (var top = new Pen(Color.FromArgb(55, 55, 55))) g.DrawLine(top, 0, barY, W, barY);
+
+        using var ui = new Font("Segoe UI", 9f);
+        using var white = new SolidBrush(Color.FromArgb(240, 240, 240));
+        using var muted = new SolidBrush(Color.FromArgb(170, 170, 170));
+
+        // Flechita de íconos ocultos
+        using (var chev = new Pen(Color.FromArgb(220, 220, 220), 1.4f))
+            g.DrawLines(chev, [new PointF(150, 82), new PointF(155, 77), new PointF(160, 82)]);
+
+        // Tres estados de ejemplo
+        double[] states = [25, 62, 92];
+        float x = 176;
+        foreach (var pct in states)
+        {
+            var st = g.Save();
+            g.TranslateTransform(x, barY + 10);
+            g.ScaleTransform(28f / 32f, 28f / 32f);
+            TrayIconRenderer.Draw(g, pct);
+            g.Restore(st);
+            x += 40;
+        }
+
+        // Reloj
+        using var fmt = new StringFormat { Alignment = StringAlignment.Far };
+        g.DrawString("12:00 p. m.", ui, white, new RectangleF(W - 120, barY + 9, 108, 16), fmt);
+        g.DrawString("05/12/2026", ui, muted, new RectangleF(W - 120, barY + 26, 108, 16), fmt);
+
+        // Tooltip de ejemplo sobre el ícono del medio
+        const string tip = "Sesión 5 h: 62 % · reinicia 4:40 a. m. · Semanal: 48 %";
+        var size = g.MeasureString(tip, ui);
+        var rect = new RectangleF(Math.Min(W - size.Width - 18, 216 + 14 - size.Width / 2), 14, size.Width + 12, 24);
+        using (var path = TrayIconRenderer.RoundRect(rect, 4))
+        using (var bg = new SolidBrush(Color.FromArgb(43, 43, 43)))
+        using (var border = new Pen(Color.FromArgb(80, 80, 80)))
+        {
+            g.FillPath(bg, path);
+            g.DrawPath(border, path);
+        }
+        g.DrawString(tip, ui, white, rect.X + 6, rect.Y + 4);
+
+        bmp.Save(file, ImageFormat.Png);
     }
 }

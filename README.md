@@ -11,6 +11,8 @@ Medidor del uso de tu suscripción de Claude en la bandeja de Windows.
 
 Develop by: **Del-Angel Tecnologías Informáticas**
 
+![Ícono en la barra de tareas](docs/bandeja.png)
+
 | Popup | Widget | Widget en modo blanco |
 |---|---|---|
 | ![Popup](docs/popup.png) | ![Widget](docs/widget.png) | ![Widget en modo blanco](docs/widget-blanco.png) |
