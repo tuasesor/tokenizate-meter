@@ -319,7 +319,7 @@ public sealed class PopupForm : Form
             Accent, TextFormatFlags.HorizontalCenter);
 
         TextRenderer.DrawText(g, s is null ? "Sin datos" : Status(s), big, new Point(136, y + 2), Text1);
-        var sub = sel is null ? "Esperando la primera lectura…" : $"Te queda {100 - (int)Math.Round(pct)} % {Metrics.OfWhat(metric)}";
+        var sub = sel is null ? "Esperando la primera lectura…" : Subtitle(sel, metric);
         TextRenderer.DrawText(g, sub, small, new Point(137, y + 24), Muted);
         if (other is not null && other.Percent >= 80)
             TextRenderer.DrawText(g, $"⚠ {other.Name} {(int)Math.Round(other.Percent)} %", smallBold, new Point(137, y + 42), Warn);
@@ -415,13 +415,21 @@ public sealed class PopupForm : Form
         using (var p = TrayIconRenderer.RoundRect(filled, 2.5f)) using (var b = new SolidBrush(Accent)) g.FillPath(b, p);
     }
 
-    /// <summary>Si la API trae severidad, manda sobre el cálculo por porcentaje.</summary>
+    /// <summary>"Límite alcanzado" al 100 %; "Cerca del límite" de 80 a 99 % (o si la API ya avisa); si no, según el %.</summary>
     private static string Status(UsageSnapshot s)
     {
-        var sev = new[] { s.FiveHour?.Severity, s.SevenDay?.Severity }.Concat(s.PerModel.Select(m => m.Severity));
-        if (sev.Any(IsCritical)) return "Límite alcanzado o casi";
-        if (sev.Any(x => x == "warning")) return "Cerca del límite";
+        var limits = new[] { s.FiveHour, s.SevenDay }.Concat(s.PerModel).OfType<UsageLimit>().ToList();
+        if (limits.Any(l => l.Percent >= 100)) return "Límite alcanzado";
+        if (limits.Any(l => IsCritical(l.Severity) || l.Severity == "warning")) return "Cerca del límite";
         return SevenSegment.StatusFor(s.Worst);
+    }
+
+    /// <summary>Subtítulo: lo que queda, o cuándo se reinicia si ya se agotó.</summary>
+    private static string Subtitle(UsageLimit sel, string metric)
+    {
+        if (sel.Percent < 100) return $"Te queda {100 - (int)Math.Round(sel.Percent)} % {Metrics.OfWhat(metric)}";
+        if (sel.ResetsAt is not { } r) return "Llegaste al límite";
+        return r.Date == DateTimeOffset.Now.Date ? $"Se reinicia a las {r:h:mm tt}" : $"Se reinicia el {r:ddd} a las {r:h:mm tt}";
     }
 
     internal static bool IsCritical(string? sev) => sev is "critical" or "error" or "exceeded" or "limited";

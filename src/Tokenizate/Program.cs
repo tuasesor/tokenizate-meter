@@ -235,13 +235,21 @@ internal sealed class TrayApp : ApplicationContext
     {
         var worst = snap.Worst;
         if (worst < 80) { _lastAlert = 0; return; } // al reiniciarse el límite, se rearman los avisos
-        int threshold = worst >= 95 ? 95 : 80;
+        int threshold = worst >= 100 ? 100 : worst >= 95 ? 95 : 80;
         if (threshold <= _lastAlert) return;
         _lastAlert = threshold;
-        var reset = snap.FiveHour?.ResetsAt is { } r ? $" Se reinicia a las {r:h:mm tt}." : "";
-        _tray.ShowBalloonTip(8000, $"Llevas {Math.Round(worst)} % de tu límite de Claude",
-            (threshold == 95 ? "Estás muy cerca del límite." : "Vas en naranja: modera el uso.") + reset,
-            threshold == 95 ? ToolTipIcon.Warning : ToolTipIcon.Info);
+        // La hora de reinicio del límite más apretado.
+        var tight = (snap.SevenDay?.Percent ?? 0) > (snap.FiveHour?.Percent ?? 0) ? snap.SevenDay : snap.FiveHour;
+        var reset = tight?.ResetsAt is { } r
+            ? (r.Date == DateTimeOffset.Now.Date ? $" Se reinicia a las {r:h:mm tt}." : $" Se reinicia el {r:ddd} a las {r:h:mm tt}.")
+            : "";
+        var (title, body, icon) = threshold switch
+        {
+            100 => ("Llegaste al límite de Claude", "Límite alcanzado." + reset, ToolTipIcon.Error),
+            95 => ($"Llevas {Math.Round(worst)} % de tu límite de Claude", "Estás muy cerca del límite." + reset, ToolTipIcon.Warning),
+            _ => ($"Llevas {Math.Round(worst)} % de tu límite de Claude", "Vas en naranja: modera el uso." + reset, ToolTipIcon.Info),
+        };
+        _tray.ShowBalloonTip(8000, title, body, icon);
     }
 
     private void SetIcon(double? percent)
