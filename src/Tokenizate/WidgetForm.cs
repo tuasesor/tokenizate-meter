@@ -20,6 +20,7 @@ public sealed class WidgetForm : Form
     private readonly Settings _settings;
     private readonly System.Windows.Forms.Timer _ageTimer = new() { Interval = 30_000 };
     private UsageSnapshot? _snap;
+    private ProjectReport? _projects;
     private string? _error;
 
     public WidgetForm(Settings settings)
@@ -173,6 +174,12 @@ public sealed class WidgetForm : Form
         Render();
     }
 
+    public void SetProjects(ProjectReport report)
+    {
+        _projects = report;
+        Render();
+    }
+
     /// <summary>Vuelve a dibujar con los ajustes actuales (medición, modo blanco, transparencia).</summary>
     public void ApplySettings() => Render();
 
@@ -188,6 +195,8 @@ public sealed class WidgetForm : Form
             if (_snap.Breakdown.Count > 0) h += 18 + 26 + _snap.Breakdown.Count * 24;
         }
         if (_error is not null && _snap is not null) h += 34;
+        if (_projects is { } pr)
+            h += 18 + 26 + Math.Max(1, PopupForm.TopProjects(pr).Count) * 24 + (pr.RemoteProblem is null ? 0 : 20);
         h += 18 + 30; // separador + pie
         return h;
     }
@@ -329,6 +338,24 @@ public sealed class WidgetForm : Form
                 y += 26;
                 foreach (var row in s.Breakdown) { DrawShare(g, c, row, y, label); y += 24; }
             }
+        }
+
+        if (_projects is { } pr)
+        {
+            Separator(g, c, ref y);
+            Txt(g, "Por proyecto · hoy", small, c.Accent, Pad, y);
+            y += 26;
+            var top = PopupForm.TopProjects(pr);
+            if (top.Count == 0) { Txt(g, "Sin uso de Claude Code hoy", small, c.Muted, Pad + 22, y); y += 24; }
+            foreach (var row in top)
+            {
+                LineIcons.Terminal(g, new RectangleF(Pad, y + 2, 14, 12), c.Muted, 1.5f);
+                Txt(g, row.Name, label, c.Text, Pad + 22, y - 1);
+                Txt(g, "  " + row.Machine, small, c.Muted, Pad + 22 + Measure(g, row.Name, label), y + 1);
+                TextRight(g, ProjectUsage.Format(row.Today), label, c.Muted, W - Pad, y - 1);
+                y += 24;
+            }
+            if (pr.RemoteProblem is { } prob) { Txt(g, "⚠ " + prob, small, c.Muted, Pad + 22, y); y += 20; }
         }
 
         // Pie

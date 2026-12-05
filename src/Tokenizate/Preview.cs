@@ -9,11 +9,14 @@ internal static class Preview
     {
         Directory.CreateDirectory(dir);
         var snap = UsageClient.LoadCached();
+        var cfg = Settings.Load();
+        var projects = ProjectUsage.CollectAsync(cfg.RemoteHost, cfg.RemoteName).GetAwaiter().GetResult();
 
         var settings = new Settings();
         using (var popup = new PopupForm(settings))
         {
             popup.SetData(snap, null);
+            popup.SetProjects(projects);
             popup.SetWidgetVisible(true);
             popup.Location = new Point(-4000, -4000); // fuera de la pantalla
             popup.Show();
@@ -29,6 +32,7 @@ internal static class Preview
             var s = new Settings { WidgetWhite = white, WidgetTransparency = 15 };
             using var widget = new WidgetForm(s);
             widget.SetData(snap, null);
+            widget.SetProjects(projects);
             using var bmp = widget.RenderToBitmap();
             // Sobre un fondo de muestra, para ver la transparencia.
             using var canvas = new Bitmap(bmp.Width + 40, bmp.Height + 40);

@@ -10,7 +10,7 @@
     <RootNamespace>Tokenizate</RootNamespace>
     <Product>Tokenízate-meter</Product>
     <Company>Del-Angel Tecnologías Informáticas</Company>
-    <Version>0.5.1</Version>
+    <Version>0.6.0</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- Publicación como un solo .exe -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -22,6 +22,8 @@
   <ItemGroup>
     <!-- Microsoft Fluent Emoji (MIT), si están presentes -->
     <EmbeddedResource Include="Emoji\*.png" LogicalName="Tokenizate.Emoji.%(Filename).png" />
+    <!-- Script de solo lectura que se manda por SSH al equipo remoto -->
+    <EmbeddedResource Include="..\..\scripts\tokenizate-summary.py" LogicalName="Tokenizate.summary.py" />
   </ItemGroup>
 
 </Project>

@@ -18,6 +18,12 @@ public sealed class Settings
     /// <summary>Transparencia del fondo del widget, 0–90 %.</summary>
     public int WidgetTransparency { get; set; } = 15;
 
+    /// <summary>Equipo remoto para el uso por proyecto (p. ej. usuario@100.x.y.z por Tailscale). Vacío = desactivado.</summary>
+    public string? RemoteHost { get; set; }
+
+    /// <summary>Cómo se llama el equipo remoto en la lista.</summary>
+    public string RemoteName { get; set; } = "Ubuntu";
+
     private static string FilePath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tokenizate", "settings.json");
 

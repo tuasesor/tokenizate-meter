@@ -39,6 +39,8 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _widgetItem;
     private readonly UsageClient _client = new();
     private readonly System.Windows.Forms.Timer _timer = new();
+    private readonly System.Windows.Forms.Timer _projTimer = new() { Interval = 5 * 60_000 };
+    private bool _projBusy;
     private Icon? _currentIcon;
     private int _lastAlert; // 0, 80 o 95: último umbral avisado en la sesión actual
 
@@ -93,6 +95,11 @@ internal sealed class TrayApp : ApplicationContext
         _timer.Interval = (int)Interval.TotalMilliseconds;
         _timer.Tick += async (_, _) => await RefreshAsync();
         _timer.Start();
+
+        // Uso por proyecto (este equipo + el remoto por SSH) cada 5 min, en segundo plano.
+        _projTimer.Tick += async (_, _) => await RefreshProjectsAsync();
+        _projTimer.Start();
+        _ = RefreshProjectsAsync();
         _ = RefreshAsync();
     }
 
@@ -165,6 +172,20 @@ internal sealed class TrayApp : ApplicationContext
         _mWhite.Checked = _settings.WidgetWhite;
     }
 
+    private async Task RefreshProjectsAsync()
+    {
+        if (_projBusy) return;
+        _projBusy = true;
+        try
+        {
+            var report = await ProjectUsage.CollectAsync(_settings.RemoteHost, _settings.RemoteName);
+            _popup.SetProjects(report);
+            _widget.SetProjects(report);
+        }
+        catch (Exception) { /* no es crítico: se reintenta en 5 min */ }
+        finally { _projBusy = false; }
+    }
+
     private void ToggleWidget()
     {
         _settings.WidgetVisible = !_settings.WidgetVisible;
@@ -207,6 +228,7 @@ internal sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         _timer.Stop();
+        _projTimer.Stop();
         _tray.Visible = false;
         _tray.Dispose();
         _popup.Dispose();

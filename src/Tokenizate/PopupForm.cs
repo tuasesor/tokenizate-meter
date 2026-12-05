@@ -20,6 +20,7 @@ public sealed class PopupForm : Form
 
     private readonly Settings _settings;
     private UsageSnapshot? _snap;
+    private ProjectReport? _projects;
     private string? _error;
     private bool _syncing;
 
@@ -191,7 +192,7 @@ public sealed class PopupForm : Form
             : 2 * 48 + _snap.PerModel.Count * 48
               + (_snap.Breakdown.Count > 0 ? 30 + _snap.Breakdown.Count * 26 : 0);
         UpdateMood();
-        Height = 166 + body + (_error is null ? 0 : 40) + SettingsHeight + 60;
+        Height = 166 + body + ProjectsHeight() + (_error is null ? 0 : 40) + SettingsHeight + 60;
         PlaceWindow();
         Invalidate();
     }
@@ -213,6 +214,20 @@ public sealed class PopupForm : Form
         _trans.Location = new Point(200, top + 72);
         _transValue.Location = new Point(_trans.Right + 6, top + 78);
         _mood.Location = new Point(Width - 20 - _mood.Width, 50);
+    }
+
+    public void SetProjects(ProjectReport report)
+    {
+        _projects = report;
+        SetData(null, _error);
+    }
+
+    internal static List<ProjectRow> TopProjects(ProjectReport r) => r.Rows.Where(x => x.Today > 0).Take(5).ToList();
+
+    private int ProjectsHeight()
+    {
+        if (_projects is not { } pr) return 0;
+        return 30 + Math.Max(1, TopProjects(pr).Count) * 24 + (pr.RemoteProblem is null ? 0 : 20);
     }
 
     /// <summary>Emoticón de ánimo según el % del límite que se está midiendo.</summary>
@@ -328,6 +343,34 @@ public sealed class PopupForm : Form
                 TextRenderer.DrawText(g, "En qué lo usas · esta semana", small, new Point(20, y), Accent);
                 y += 24;
                 foreach (var row in s.Breakdown) { DrawShare(g, row, y); y += 26; }
+            }
+        }
+
+        if (_projects is { } pr)
+        {
+            y += 6;
+            TextRenderer.DrawText(g, "Por proyecto · hoy", small, new Point(20, y), Accent);
+            y += 24;
+            var top = TopProjects(pr);
+            if (top.Count == 0)
+            {
+                TextRenderer.DrawText(g, "Sin uso de Claude Code hoy", small, new Point(40, y), Muted);
+                y += 24;
+            }
+            foreach (var row in top)
+            {
+                using var f9 = new Font("Segoe UI", 9f);
+                LineIcons.Terminal(g, new RectangleF(20, y + 3, 14, 12), Muted, 1.5f);
+                TextRenderer.DrawText(g, row.Name, f9, new Point(40, y), Text1);
+                var nw = TextRenderer.MeasureText(g, row.Name, f9).Width;
+                TextRenderer.DrawText(g, row.Machine, small, new Point(40 + nw, y + 1), Muted);
+                TextRenderer.DrawText(g, ProjectUsage.Format(row.Today), f9, new Rectangle(0, y, Width - 20, 18), Muted, TextFormatFlags.Right);
+                y += 24;
+            }
+            if (pr.RemoteProblem is { } prob)
+            {
+                TextRenderer.DrawText(g, "⚠ " + prob, small, new Point(40, y), Muted);
+                y += 20;
             }
         }
 
