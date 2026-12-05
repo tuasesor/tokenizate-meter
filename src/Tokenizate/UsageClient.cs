@@ -26,6 +26,18 @@ public sealed class UsageClient : IDisposable
 {
     private const string Endpoint = "https://api.anthropic.com/api/oauth/usage";
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private readonly TokenProvider _tokens;
+
+    public UsageClient() => _tokens = new TokenProvider(_http);
+
+    private Task<HttpResponseMessage> SendAsync(string token, CancellationToken ct)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Get, Endpoint);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        req.Headers.Add("anthropic-beta", "oauth-2025-04-20");
+        req.Headers.UserAgent.ParseAdd("tokenizate-meter/0.2");
+        return _http.SendAsync(req, ct);
+    }
 
     public static string CredentialsPath
     {
@@ -40,15 +52,20 @@ public sealed class UsageClient : IDisposable
 
     public async Task<UsageSnapshot> FetchAsync(CancellationToken ct = default)
     {
-        var token = ReadAccessToken()
+        var token = await _tokens.GetAsync(forceRefresh: false, ct).ConfigureAwait(false)
             ?? throw new UsageException("No encontré tu sesión de Claude Code. Abre una terminal y corre: claude auth login");
 
-        using var req = new HttpRequestMessage(HttpMethod.Get, Endpoint);
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        req.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-        req.Headers.UserAgent.ParseAdd("tokenizate-meter/0.1");
-
-        using var res = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        var res = await SendAsync(token, ct).ConfigureAwait(false);
+        if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            // El token pudo vencer antes de lo previsto: se renueva una vez y se reintenta.
+            res.Dispose();
+            var fresh = await _tokens.GetAsync(forceRefresh: true, ct).ConfigureAwait(false);
+            if (fresh is null || fresh == token)
+                throw new UsageException("Tu sesión de Claude Code expiró. Corre: claude auth login");
+            res = await SendAsync(fresh, ct).ConfigureAwait(false);
+        }
+        using var owned = res;
         if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             throw new UsageException("Tu sesión de Claude Code expiró. Corre: claude auth login");
         if (!res.IsSuccessStatusCode)
@@ -96,15 +113,6 @@ public sealed class UsageClient : IDisposable
     private static DateTimeOffset? ReadDate(JsonElement e, string prop) =>
         e.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String
             && DateTimeOffset.TryParse(v.GetString(), out var d) ? d.ToLocalTime() : null;
-
-    private static string? ReadAccessToken()
-    {
-        var path = CredentialsPath;
-        if (!File.Exists(path)) return null;
-        using var doc = JsonDocument.Parse(File.ReadAllText(path));
-        return doc.RootElement.TryGetProperty("claudeAiOauth", out var o)
-            && o.TryGetProperty("accessToken", out var t) ? t.GetString() : null;
-    }
 
     public void Dispose() => _http.Dispose();
 }
