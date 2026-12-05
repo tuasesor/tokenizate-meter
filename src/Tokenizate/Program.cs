@@ -3,8 +3,17 @@ namespace Tokenizate;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        // Herramienta de desarrollo: Tokenizate.exe --preview <carpeta> guarda PNG del popup y del widget
+        // con la última lectura guardada, sin consultar la API.
+        if (args.Length == 2 && args[0] == "--preview")
+        {
+            ApplicationConfiguration.Initialize();
+            Preview.Save(args[1]);
+            return;
+        }
+
         using var mutex = new Mutex(true, "Tokenizate-meter-single-instance", out bool first);
         if (!first) return; // ya hay una instancia corriendo
 

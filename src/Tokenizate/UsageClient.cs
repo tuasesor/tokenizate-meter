@@ -8,7 +8,7 @@ namespace Tokenizate;
 public sealed record UsageLimit(string Name, double Percent, DateTimeOffset? ResetsAt, string? Severity = null);
 
 /// <summary>Una fila de "En qué lo usas": nombre (Claude Code, Chats…) y % del uso semanal.</summary>
-public sealed record UsageShare(string Name, double Percent);
+public sealed record UsageShare(string Key, string Name, double Percent);
 
 public sealed record UsageSnapshot(
     UsageLimit? FiveHour,
@@ -40,7 +40,7 @@ public sealed class UsageClient : IDisposable
         var req = new HttpRequestMessage(HttpMethod.Get, Endpoint);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-        req.Headers.UserAgent.ParseAdd("tokenizate-meter/0.4");
+        req.Headers.UserAgent.ParseAdd("tokenizate-meter/0.4.1");
         return _http.SendAsync(req, ct);
     }
 
@@ -162,7 +162,8 @@ public sealed class UsageClient : IDisposable
             {
                 var name = r.TryGetProperty("display_name", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString() : null;
                 if (string.IsNullOrWhiteSpace(name)) continue;
-                breakdown.Add(new UsageShare(TranslateShare(name), ReadPercent(r, "percent")));
+                var key = r.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() ?? "" : "";
+                breakdown.Add(new UsageShare(key, TranslateShare(name), ReadPercent(r, "percent")));
             }
             breakdown.Sort((a, b) => b.Percent.CompareTo(a.Percent));
         }

@@ -194,6 +194,19 @@ public sealed class WidgetForm : Form
 
     // ---------- Dibujo ----------
 
+    /// <summary>Dibuja el widget en un bitmap (para --preview).</summary>
+    internal Bitmap RenderToBitmap()
+    {
+        int h = ComputeHeight();
+        var bmp = new Bitmap(W, h, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.Clear(Color.Transparent);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Draw(g, h);
+        return bmp;
+    }
+
     private void Render()
     {
         if (!IsHandleCreated) return;
@@ -301,7 +314,7 @@ public sealed class WidgetForm : Form
             foreach (var m in s.PerModel)
             {
                 var fill = c.White ? Color.White : PopupForm.SeverityColor(m.Severity) ?? c.Weekly;
-                DrawLimit(g, c, m, fill, y, LineIcons.Calendar, label, small, false);
+                DrawLimit(g, c, m, fill, y, LineIcons.Chip, label, small, false);
                 y += 60;
             }
             if (_error is not null)
@@ -348,7 +361,8 @@ public sealed class WidgetForm : Form
 
     private static void DrawShare(Graphics g, Palette c, UsageShare row, int y, Font f)
     {
-        Txt(g, row.Name, f, c.Text, Pad, y - 1);
+        LineIcons.ForShare(row.Key)(g, new RectangleF(Pad, y + 2, 14, 12), c.Muted, 1.5f);
+        Txt(g, row.Name, f, c.Text, Pad + 22, y - 1);
         TextRight(g, $"{(int)Math.Round(row.Percent)} %", f, c.Muted, W - Pad, y - 1);
         var track = new RectangleF(Pad + 110, y + 7, W - 2 * Pad - 110 - 48, 5);
         using (var p = TrayIconRenderer.RoundRect(track, 2.5f)) using (var b = new SolidBrush(c.Track)) g.FillPath(b, p);

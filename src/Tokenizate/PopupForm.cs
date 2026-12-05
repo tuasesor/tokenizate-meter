@@ -53,9 +53,12 @@ public sealed class PopupForm : Form
         Width = 400;
         Height = 330;
 
-        _refresh = MakeButton("Actualizar", 90);
-        _quit = MakeButton("Salir", 64);
-        _widget = MakeButton("Ocultar widget", 120);
+        _refresh = MakeButton("Actualizar", 108);
+        _quit = MakeButton("Salir", 82);
+        _widget = MakeButton("Ocultar widget", 138);
+        SetIcon(_refresh, (g, r) => LineIcons.Refresh(g, r, Muted, 1.5f));
+        SetIcon(_quit, (g, r) => LineIcons.Exit(g, r, Muted, 1.5f));
+        SetIcon(_widget, (g, r) => LineIcons.Eye(g, r, Muted, crossed: true, 1.5f));
         _refresh.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         _quit.Click += (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty);
         _widget.Click += (_, _) => WidgetToggleRequested?.Invoke(this, EventArgs.Empty);
@@ -195,16 +198,30 @@ public sealed class PopupForm : Form
         _widget.Location = new Point(_refresh.Left - 8 - _widget.Width, Height - 48);
 
         int top = Height - 48 - SettingsHeight + 8;
-        _measureLabel.Location = new Point(20, top + 6);
-        _tabSession.Location = new Point(84, top);
+        _measureLabel.Location = new Point(40, top + 6);
+        _tabSession.Location = new Point(96, top);
         _tabWeekly.Location = new Point(_tabSession.Right + 6, top);
         _white.Location = new Point(20, top + 40);
-        _transLabel.Location = new Point(20, top + 78);
-        _trans.Location = new Point(190, top + 72);
+        _transLabel.Location = new Point(40, top + 78);
+        _trans.Location = new Point(200, top + 72);
         _transValue.Location = new Point(_trans.Right + 6, top + 78);
     }
 
-    public void SetWidgetVisible(bool visible) => _widget.Text = visible ? "Ocultar widget" : "Mostrar widget";
+    public void SetWidgetVisible(bool visible)
+    {
+        _widget.Text = visible ? "Ocultar widget" : "Mostrar widget";
+        SetIcon(_widget, (g, r) => LineIcons.Eye(g, r, Muted, crossed: visible, 1.5f));
+    }
+
+    private static void SetIcon(Button b, Action<Graphics, RectangleF> draw)
+    {
+        var old = b.Image;
+        b.Image = LineIcons.ToBitmap(draw);
+        b.ImageAlign = ContentAlignment.MiddleLeft;
+        b.TextImageRelation = TextImageRelation.ImageBeforeText;
+        b.Padding = new Padding(6, 0, 4, 0);
+        old?.Dispose();
+    }
 
     public void ShowNearTray()
     {
@@ -230,7 +247,18 @@ public sealed class PopupForm : Form
         TextRenderer.DrawText(g, "Tokenízate", bold, new Point(40, 10), Text1);
         var w = TextRenderer.MeasureText("Tokenízate", bold).Width;
         TextRenderer.DrawText(g, "-meter", Font, new Point(40 + w - 6, 11), Accent);
-        TextRenderer.DrawText(g, _snap is null ? "Claude" : $"Actualizado {_snap.FetchedAt:t}", small, new Rectangle(0, 12, Width - 18, 20), Muted, TextFormatFlags.Right);
+        var upd = _snap is null ? "Claude" : $"Actualizado {_snap.FetchedAt:t}";
+        TextRenderer.DrawText(g, upd, small, new Rectangle(0, 12, Width - 18, 20), Muted, TextFormatFlags.Right);
+        if (_snap is not null)
+        {
+            var uw = TextRenderer.MeasureText(g, upd, small).Width;
+            LineIcons.Refresh(g, new RectangleF(Width - 18 - uw - 14, 14, 12, 12), Muted, 1.4f);
+        }
+
+        // Íconos de la sección de ajustes
+        int st = Height - 48 - SettingsHeight + 8;
+        LineIcons.Gauge(g, new RectangleF(20, st + 7, 14, 13), Muted, 1.6f);
+        LineIcons.Sliders(g, new RectangleF(20, st + 79, 14, 13), Muted, 1.5f);
 
         int y = 52;
         var s = _snap;
@@ -265,9 +293,9 @@ public sealed class PopupForm : Form
 
         if (s is not null)
         {
-            if (s.FiveHour is { } f) { DrawLimit(g, f, SeverityColor(f.Severity) ?? SevenSegment.ColorFor(f.Percent), y, metric == Metrics.Session); y += 48; }
-            if (s.SevenDay is { } d) { DrawLimit(g, d, SeverityColor(d.Severity) ?? Weekly, y, metric == Metrics.Weekly); y += 48; }
-            foreach (var m in s.PerModel) { DrawLimit(g, m, SeverityColor(m.Severity) ?? Weekly, y, false); y += 48; }
+            if (s.FiveHour is { } f) { DrawLimit(g, f, SeverityColor(f.Severity) ?? SevenSegment.ColorFor(f.Percent), y, metric == Metrics.Session, LineIcons.Clock); y += 48; }
+            if (s.SevenDay is { } d) { DrawLimit(g, d, SeverityColor(d.Severity) ?? Weekly, y, metric == Metrics.Weekly, LineIcons.Calendar); y += 48; }
+            foreach (var m in s.PerModel) { DrawLimit(g, m, SeverityColor(m.Severity) ?? Weekly, y, false, LineIcons.Chip); y += 48; }
 
             if (s.Breakdown.Count > 0)
             {
@@ -286,15 +314,16 @@ public sealed class PopupForm : Form
         g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
     }
 
-    private void DrawLimit(Graphics g, UsageLimit l, Color fill, int y, bool measured)
+    private void DrawLimit(Graphics g, UsageLimit l, Color fill, int y, bool measured, Action<Graphics, RectangleF, Color, float> icon)
     {
         using var f = new Font("Segoe UI", 9.5f);
-        TextRenderer.DrawText(g, l.Name, f, new Point(20, y), Text1);
+        icon(g, new RectangleF(20, y + 3, 14, 14), Muted, 1.6f);
+        TextRenderer.DrawText(g, l.Name, f, new Point(40, y), Text1);
         if (measured)
         {
             var nw = TextRenderer.MeasureText(g, l.Name, f).Width;
             using var b = new SolidBrush(Accent);
-            g.FillEllipse(b, 20 + nw + 2, y + 7, 5, 5);
+            g.FillEllipse(b, 40 + nw + 2, y + 7, 5, 5);
         }
         var right = $"{(int)Math.Round(l.Percent)} %" + (l.ResetsAt is { } r ? $" · reinicia {FormatReset(r)}" : "");
         TextRenderer.DrawText(g, right, f, new Rectangle(0, y, Width - 20, 20), Muted, TextFormatFlags.Right);
@@ -308,7 +337,8 @@ public sealed class PopupForm : Form
     private void DrawShare(Graphics g, UsageShare row, int y)
     {
         using var f = new Font("Segoe UI", 9f);
-        TextRenderer.DrawText(g, row.Name, f, new Point(20, y), Text1);
+        LineIcons.ForShare(row.Key)(g, new RectangleF(20, y + 3, 14, 12), Muted, 1.5f);
+        TextRenderer.DrawText(g, row.Name, f, new Point(40, y), Text1);
         TextRenderer.DrawText(g, $"{(int)Math.Round(row.Percent)} %", f, new Rectangle(0, y, Width - 20, 18), Muted, TextFormatFlags.Right);
         var track = new RectangleF(130, y + 7, Width - 130 - 64, 5);
         using (var p = TrayIconRenderer.RoundRect(track, 2.5f)) using (var b = new SolidBrush(Track)) g.FillPath(b, p);
