@@ -5,7 +5,7 @@ Medidor del uso de tu suscripción de Claude en la bandeja de Windows.
 - **Ícono en la bandeja** con el % usado en dígitos tipo reloj despertador que cambian de verde a naranja y a rojo.
 - **Popup** (clic en el ícono) con el detalle: sesión de 5 h, semanal, en qué lo usas, uso por proyecto y un emoticón de ánimo.
 - **Widget de escritorio** semitransparente que vive detrás de tus ventanas, como parte del fondo de pantalla.
-- **Avisos** de Windows al 80 % y al 95 %.
+- **Avisos** de Windows al 80 %, al 95 % y al llegar al límite.
 
 > Proyecto independiente, no afiliado ni respaldado por Anthropic. "Claude" es marca de Anthropic.
 

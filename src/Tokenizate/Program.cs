@@ -22,7 +22,7 @@ internal static class Program
     }
 }
 
-/// <summary>Vive en la bandeja: consulta el uso cada minuto, actualiza el ícono y avisa al 80 % y 95 %.</summary>
+/// <summary>Vive en la bandeja: consulta el uso cada 2 min, actualiza el ícono y avisa al 80 %, 95 % y 100 %.</summary>
 internal sealed class TrayApp : ApplicationContext
 {
     // La consulta de uso tiene límite de frecuencia (429): cada 2 min basta y se espacia más si lo pide.
@@ -42,7 +42,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _projTimer = new() { Interval = 5 * 60_000 };
     private bool _projBusy;
     private Icon? _currentIcon;
-    private int _lastAlert; // 0, 80 o 95: último umbral avisado en la sesión actual
+    private int _lastAlert; // 0, 80, 95 o 100: último umbral avisado en la sesión actual
 
     public TrayApp()
     {
