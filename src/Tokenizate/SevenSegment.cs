@@ -40,7 +40,7 @@ public static class SevenSegment
     }
 
     public static string StatusFor(double percent) =>
-        percent < 50 ? "Vas bien" : percent < 80 ? "Uso moderado" : "Cerca del límite";
+        L.T(percent < 50 ? "status.ok" : percent < 80 ? "status.moderate" : "status.near");
 
     /// <summary>Dibuja el texto (dígitos, espacios, F, L, -) dentro de bounds, con segmentos apagados tenues.</summary>
     public static void DrawText(Graphics g, string text, RectangleF bounds, Color on, float ghostAlpha = 0.10f, float gapRatio = 0.12f, bool skew = true)

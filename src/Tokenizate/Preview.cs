@@ -13,12 +13,13 @@ internal static class Preview
         ProjectReport projects;
         if (demo)
         {
+            L.Lang = L.Es; // capturas del README en español (más popup-en.png)
             var now = DateTimeOffset.Now;
             snap = new UsageSnapshot(
-                new UsageLimit("Sesión de 5 h", 42, now.AddHours(2.5), "normal"),
-                new UsageLimit("Semanal", 81, now.AddDays(2), "warning"),
+                new UsageLimit(UsageClient.SessionName, 42, now.AddHours(2.5), "normal"),
+                new UsageLimit(UsageClient.WeeklyName, 81, now.AddDays(2), "warning"),
                 [],
-                [new("claude_code", "Claude Code", 61), new("chat", "Chats", 27), new("cowork", "Cowork", 12), new("other", "Otros", 0)],
+                [new("claude_code", "Claude Code", 61), new("chat", "Chats", 27), new("cowork", "Cowork", 12), new("other", "Other", 0)],
                 now.AddMinutes(-1));
             projects = new ProjectReport(
                 [new("mi-app-web", "Ubuntu", 1_240_000, 5_800_000), new("api-clientes", "Windows", 486_000, 2_100_000), new("scripts", "Windows", 52_000, 300_000)],
@@ -41,13 +42,24 @@ internal static class Preview
             var now = DateTimeOffset.Now;
             var full = snap! with
             {
-                FiveHour = new UsageLimit("Sesión de 5 h", 100, now.AddMinutes(95), "critical"),
-                SevenDay = new UsageLimit("Semanal", 88, now.AddDays(2), "warning"),
+                FiveHour = new UsageLimit(UsageClient.SessionName, 100, now.AddMinutes(95), "critical"),
+                SevenDay = new UsageLimit(UsageClient.WeeklyName, 88, now.AddDays(2), "warning"),
             };
             SavePopup(full, projects, Path.Combine(dir, "popup-limite.png"));
+
+            // La misma vista en inglés.
+            L.Lang = L.En;
+            SavePopup(snap, projects, Path.Combine(dir, "popup-en.png"));
+            SaveWidget(snap, projects, white: false, Path.Combine(dir, "widget-en.png"));
+            L.Lang = L.Es;
         }
 
-        foreach (var white in new[] { false, true })
+        SaveWidget(snap, projects, white: false, Path.Combine(dir, "widget.png"));
+        SaveWidget(snap, projects, white: true, Path.Combine(dir, "widget-blanco.png"));
+    }
+
+    private static void SaveWidget(UsageSnapshot? snap, ProjectReport projects, bool white, string file)
+    {
         {
             var s = new Settings { WidgetWhite = white, WidgetTransparency = 15 };
             using var widget = new WidgetForm(s);
@@ -63,7 +75,7 @@ internal static class Preview
                 g.FillRectangle(bg, 0, 0, canvas.Width, canvas.Height);
                 g.DrawImage(bmp, 20, 20);
             }
-            canvas.Save(Path.Combine(dir, white ? "widget-blanco.png" : "widget.png"), ImageFormat.Png);
+            canvas.Save(file, ImageFormat.Png);
         }
     }
 
@@ -125,7 +137,7 @@ internal static class Preview
         g.DrawString("05/12/2026", ui, muted, new RectangleF(W - 120, barY + 26, 108, 16), fmt);
 
         // Tooltip de ejemplo sobre el ícono del medio
-        const string tip = "Sesión 5 h: 62 % · reinicia 4:40 a. m. · Semanal: 48 %";
+        string tip = $"{L.T("label.session")}: 62 % · {L.T("resets.short", L.Time(DateTimeOffset.Now.Date.AddHours(4).AddMinutes(40)))} · {L.T("limit.weekly")}: 48 %";
         var size = g.MeasureString(tip, ui);
         var rect = new RectangleF(Math.Min(W - size.Width - 18, 190 + 14 - size.Width / 2), 14, size.Width + 12, 24);
         using (var path = TrayIconRenderer.RoundRect(rect, 4))

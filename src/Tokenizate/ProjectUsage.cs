@@ -6,6 +6,7 @@ namespace Tokenizate;
 /// <summary>Tokens de un proyecto de Claude Code (entrada + salida + escritura de caché; sin lecturas de caché) hoy y en los últimos 7 días.</summary>
 public sealed record ProjectRow(string Name, string Machine, long Today, long Week);
 
+/// <param name="RemoteProblem">Nombre del equipo remoto que no respondió (null si todo bien).</param>
 public sealed record ProjectReport(IReadOnlyList<ProjectRow> Rows, string? RemoteProblem, DateTimeOffset At);
 
 /// <summary>
@@ -31,7 +32,7 @@ public static class ProjectUsage
         if (!string.IsNullOrWhiteSpace(remoteHost))
         {
             try { rows.AddRange(await FetchRemoteAsync(remoteHost.Trim(), remoteName).ConfigureAwait(false)); }
-            catch (Exception ex) { problem = $"{remoteName} sin conexión"; LastRemoteError = ex.GetType().Name + ": " + ex.Message; }
+            catch (Exception ex) { problem = remoteName; LastRemoteError = ex.GetType().Name + ": " + ex.Message; }
         }
 
         rows.Sort((a, b) => b.Today != a.Today ? b.Today.CompareTo(a.Today) : b.Week.CompareTo(a.Week));

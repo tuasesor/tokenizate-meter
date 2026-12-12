@@ -24,6 +24,12 @@ public sealed class Settings
     /// <summary>Cómo se llama el equipo remoto en la lista.</summary>
     public string RemoteName { get; set; } = "Ubuntu";
 
+    /// <summary>Widget fijado al frente (encima de las ventanas) en lugar de vivir al fondo.</summary>
+    public bool WidgetPinned { get; set; }
+
+    /// <summary>Idioma de la interfaz: "es" o "en". Vacío = el de Windows.</summary>
+    public string? Language { get; set; }
+
     /// <summary>Ya se hizo la configuración de la primera ejecución (inicio con Windows y menú Inicio).</summary>
     public bool FirstRunDone { get; set; }
 
@@ -39,6 +45,7 @@ public sealed class Settings
                 var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
                 if (s.Metric is not (Metrics.Session or Metrics.Weekly)) s.Metric = Metrics.Session;
                 s.WidgetTransparency = Math.Clamp(s.WidgetTransparency, 0, 90);
+                L.Lang = L.Normalize(s.Language);
                 return s;
             }
         }
@@ -70,9 +77,9 @@ public static class Metrics
         metric == Weekly ? s.FiveHour : s.SevenDay;
 
     /// <summary>Rótulo corto junto a los dígitos.</summary>
-    public static string Tag(string metric) => metric == Weekly ? "SEMANA" : "5 H";
+    public static string Tag(string metric) => L.T(metric == Weekly ? "tag.weekly" : "tag.session");
 
-    public static string Label(string metric) => metric == Weekly ? "Semanal" : "Sesión 5 h";
+    public static string Label(string metric) => L.T(metric == Weekly ? "label.weekly" : "label.session");
 
-    public static string OfWhat(string metric) => metric == Weekly ? "de la semana" : "de la sesión actual";
+    public static string OfWhat(string metric) => L.T(metric == Weekly ? "of.weekly" : "of.session");
 }

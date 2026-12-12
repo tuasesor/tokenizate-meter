@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -8,11 +8,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Tokenizate</AssemblyName>
     <RootNamespace>Tokenizate</RootNamespace>
-    <Product>Tokenízate-meter</Product>
-    <Company>Del-Angel Tecnologías Informáticas</Company>
-    <Version>1.0.0</Version>
+    <Product>TokenÃ­zate-meter</Product>
+    <Company>Del-Angel TecnologÃ­as InformÃ¡ticas</Company>
+    <Version>1.1.0</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <!-- Publicación como un solo .exe -->
+    <!-- PublicaciÃ³n como un solo .exe -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -22,7 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Microsoft Fluent Emoji (MIT), si están presentes -->
+    <!-- Microsoft Fluent Emoji (MIT), si estÃ¡n presentes -->
     <EmbeddedResource Include="Emoji\*.png" LogicalName="Tokenizate.Emoji.%(Filename).png" />
     <!-- Script de solo lectura que se manda por SSH al equipo remoto -->
     <EmbeddedResource Include="..\..\scripts\tokenizate-summary.py" LogicalName="Tokenizate.summary.py" />

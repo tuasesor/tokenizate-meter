@@ -10,21 +10,25 @@ namespace Tokenizate;
 /// </summary>
 public static class Mood
 {
-    public sealed record Level(int Min, string Glyph, string File, string Meaning);
+    public sealed record Level(int Min, string Glyph, string File)
+    {
+        /// <summary>Qué significa, en el idioma activo.</summary>
+        public string Meaning => L.T($"mood.{Min}");
+    }
 
     // Escala elegida por el usuario.
     private static readonly Level[] Levels =
     [
-        new(0, "\U0001F634", "sleeping_face", "Dormido: casi no lo has usado"),
-        new(10, "\U0001F924", "drooling_face", "Muy relajado"),
-        new(20, "\U0001F62A", "sleepy_face", "Tranquilo"),
-        new(30, "\U0001F928", "face_with_raised_eyebrow", "Atento"),
-        new(40, "\U0001F61F", "worried_face", "Preocupado"),
-        new(50, "\U0001F623", "persevering_face", "Aguantando"),
-        new(60, "\U0001F616", "confounded_face", "Agobiado"),
-        new(70, "\U0001F62B", "tired_face", "Agotado"),
-        new(80, "\U0001F621", "pouting_face", "Enojado: cerca del límite"),
-        new(95, "\U0001F92C", "face_with_symbols_on_mouth", "Furioso: en el límite"),
+        new(0, "\U0001F634", "sleeping_face"),
+        new(10, "\U0001F924", "drooling_face"),
+        new(20, "\U0001F62A", "sleepy_face"),
+        new(30, "\U0001F928", "face_with_raised_eyebrow"),
+        new(40, "\U0001F61F", "worried_face"),
+        new(50, "\U0001F623", "persevering_face"),
+        new(60, "\U0001F616", "confounded_face"),
+        new(70, "\U0001F62B", "tired_face"),
+        new(80, "\U0001F621", "pouting_face"),
+        new(95, "\U0001F92C", "face_with_symbols_on_mouth"),
     ];
 
     public static Level For(double percent)

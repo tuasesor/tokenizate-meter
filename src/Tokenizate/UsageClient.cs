@@ -30,6 +30,11 @@ public sealed record UsageSnapshot(
 public sealed class UsageClient : IDisposable
 {
     private const string Endpoint = "https://api.anthropic.com/api/oauth/usage";
+
+    // Nombres internos de los límites; el texto visible sale de L.LimitName en el idioma activo.
+    public const string SessionName = "session";
+    public const string WeeklyName = "weekly";
+    public const string ModelName = "model";
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly TokenProvider _tokens;
 
@@ -40,7 +45,7 @@ public sealed class UsageClient : IDisposable
         var req = new HttpRequestMessage(HttpMethod.Get, Endpoint);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-        req.Headers.UserAgent.ParseAdd("tokenizate-meter/1.0");
+        req.Headers.UserAgent.ParseAdd("tokenizate-meter/1.1");
         return _http.SendAsync(req, ct);
     }
 
@@ -58,7 +63,7 @@ public sealed class UsageClient : IDisposable
     public async Task<UsageSnapshot> FetchAsync(CancellationToken ct = default)
     {
         var token = await _tokens.GetAsync(forceRefresh: false, ct).ConfigureAwait(false)
-            ?? throw new UsageException("No encontré tu sesión de Claude Code. Abre una terminal y corre: claude auth login");
+            ?? throw new UsageException(L.T("error.nologin"));
 
         var res = await SendAsync(token, ct).ConfigureAwait(false);
         if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized)
@@ -67,12 +72,12 @@ public sealed class UsageClient : IDisposable
             res.Dispose();
             var fresh = await _tokens.GetAsync(forceRefresh: true, ct).ConfigureAwait(false);
             if (fresh is null || fresh == token)
-                throw new UsageException("Tu sesión de Claude Code expiró. Corre: claude auth login");
+                throw new UsageException(L.T("error.expired"));
             res = await SendAsync(fresh, ct).ConfigureAwait(false);
         }
         using var owned = res;
         if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-            throw new UsageException("Tu sesión de Claude Code expiró. Corre: claude auth login");
+            throw new UsageException(L.T("error.expired"));
         if ((int)res.StatusCode == 429)
         {
             // Demasiadas consultas: la API dice cuánto esperar (Retry-After); si no, se usa el respaldo del llamador.
@@ -81,7 +86,7 @@ public sealed class UsageClient : IDisposable
             throw new RateLimitedException(wait);
         }
         if (!res.IsSuccessStatusCode)
-            throw new UsageException($"Anthropic respondió {(int)res.StatusCode}. Reintento en el siguiente ciclo.");
+            throw new UsageException(L.T("error.http", (int)res.StatusCode));
 
         var json = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(json);
@@ -147,7 +152,7 @@ public sealed class UsageClient : IDisposable
                     || !scope.TryGetProperty("model", out var model) || model.ValueKind != JsonValueKind.Object)
                     continue;
                 var name = model.TryGetProperty("display_name", out var dn) && dn.ValueKind == JsonValueKind.String
-                    ? dn.GetString() ?? "Modelo" : "Modelo";
+                    ? dn.GetString() ?? ModelName : ModelName;
                 var sev = l.TryGetProperty("severity", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
                 perModel.Add(new UsageLimit(name, ReadPercent(l, "percent"), ReadDate(l, "resets_at"), sev));
             }
@@ -163,20 +168,14 @@ public sealed class UsageClient : IDisposable
                 var name = r.TryGetProperty("display_name", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString() : null;
                 if (string.IsNullOrWhiteSpace(name)) continue;
                 var key = r.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() ?? "" : "";
-                breakdown.Add(new UsageShare(key, TranslateShare(name), ReadPercent(r, "percent")));
+                breakdown.Add(new UsageShare(key, name!, ReadPercent(r, "percent")));
             }
             breakdown.Sort((a, b) => b.Percent.CompareTo(a.Percent));
         }
 
-        return new UsageSnapshot(Window("five_hour", "Sesión de 5 h", "session"), Window("seven_day", "Semanal", "weekly"),
+        return new UsageSnapshot(Window("five_hour", SessionName, "session"), Window("seven_day", WeeklyName, "weekly"),
             perModel, breakdown, fetchedAt);
     }
-
-    private static string TranslateShare(string name) => name switch
-    {
-        "Other" => "Otros",
-        _ => name,
-    };
 
     private static double ReadPercent(JsonElement e, string prop) =>
         e.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number ? Math.Clamp(v.GetDouble(), 0, 100) : 0;
@@ -192,7 +191,7 @@ public class UsageException(string message) : Exception(message);
 
 /// <summary>La API respondió 429 (demasiadas consultas).</summary>
 public sealed class RateLimitedException(TimeSpan? retryAfter)
-    : UsageException("Anthropic pidió esperar antes de volver a consultar.")
+    : UsageException(L.T("error.ratelimit"))
 {
     public TimeSpan? RetryAfter { get; } = retryAfter;
 }

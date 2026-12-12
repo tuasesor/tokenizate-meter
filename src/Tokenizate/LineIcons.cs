@@ -50,6 +50,27 @@ public static class LineIcons
         }
     }
 
+    /// <summary>Chincheta: derecha y rellena si está fijada; inclinada y hueca si no.</summary>
+    public static void Pin(Graphics g, RectangleF r, Color c, bool pinned, float width = 1.5f)
+    {
+        var state = g.Save();
+        if (!pinned)
+        {
+            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+            g.TranslateTransform(cx, cy);
+            g.RotateTransform(40);
+            g.TranslateTransform(-cx, -cy);
+        }
+        PointF P(float x, float y) => new(r.X + r.Width * x, r.Y + r.Height * y);
+        using var pen = MakePen(c, width);
+        using var path = new GraphicsPath();
+        path.AddPolygon([P(0.32f, 0.06f), P(0.68f, 0.06f), P(0.62f, 0.42f), P(0.84f, 0.62f), P(0.16f, 0.62f), P(0.38f, 0.42f)]);
+        if (pinned) using (var b = new SolidBrush(c)) g.FillPath(b, path);
+        g.DrawPath(pen, path);
+        g.DrawLine(pen, P(0.5f, 0.62f), P(0.5f, 0.98f));
+        g.Restore(state);
+    }
+
     /// <summary>Ventana de escritorio (Cowork).</summary>
     public static void Window(Graphics g, RectangleF r, Color c, float width = 1.6f)
     {

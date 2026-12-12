@@ -7,8 +7,8 @@ namespace Tokenizate;
 
 /// <summary>
 /// Widget de escritorio: ventana en capas con alfa por píxel (solo el fondo es transparente,
-/// el texto queda sólido y las esquinas suaves). Vive detrás de las demás ventanas, no roba
-/// el foco y se puede arrastrar.
+/// el texto queda sólido y las esquinas suaves). Vive detrás de las demás ventanas (o al frente
+/// si se fija con la chincheta), no roba el foco y se puede arrastrar.
 /// </summary>
 public sealed class WidgetForm : Form
 {
@@ -23,6 +23,14 @@ public sealed class WidgetForm : Form
     private ProjectReport? _projects;
     private string? _error;
 
+    // Zonas clicables, calculadas al dibujar.
+    private RectangleF _pinRect, _linkRect;
+    private bool _hoverPin, _hoverLink;
+    private readonly ToolTip _tip = new() { InitialDelay = 300 };
+
+    /// <summary>Se fijó o se soltó el widget con la chincheta (ya guardado en settings).</summary>
+    public event EventHandler? PinChanged;
+
     public WidgetForm(Settings settings)
     {
         _settings = settings;
@@ -34,7 +42,9 @@ public sealed class WidgetForm : Form
         Height = ComputeHeight();
         Location = InitialLocation();
 
-        MouseDown += OnDrag;
+        MouseDown += OnMouseDownWidget;
+        MouseMove += OnMouseMoveWidget;
+        MouseLeave += (_, _) => SetHover(false, false);
         _ageTimer.Tick += (_, _) => Render(); // refresca el "hace X min"
         _ageTimer.Start();
     }
@@ -68,6 +78,8 @@ public sealed class WidgetForm : Form
     private const int HTCAPTION = 2;
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
     private static readonly IntPtr HWND_BOTTOM = new(1);
+    private static readonly IntPtr HWND_TOPMOST = new(-1);
+    private static readonly IntPtr HWND_NOTOPMOST = new(-2);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WINDOWPOS { public IntPtr hwnd, hwndInsertAfter; public int x, y, cx, cy; public uint flags; }
@@ -106,9 +118,9 @@ public sealed class WidgetForm : Form
     {
         if (m.Msg == WM_WINDOWPOSCHANGING)
         {
-            // Cada vez que Windows quiera cambiar el orden, lo mandamos al fondo.
+            // Cada vez que Windows quiera cambiar el orden, lo mandamos al fondo (salvo si está fijado al frente).
             var pos = Marshal.PtrToStructure<WINDOWPOS>(m.LParam);
-            if ((pos.flags & SWP_NOZORDER) == 0)
+            if (!_settings.WidgetPinned && (pos.flags & SWP_NOZORDER) == 0)
             {
                 pos.hwndInsertAfter = HWND_BOTTOM;
                 Marshal.StructureToPtr(pos, m.LParam, false);
@@ -131,27 +143,69 @@ public sealed class WidgetForm : Form
     {
         base.OnShown(e);
         Render();
-        SendToBottom();
+        ApplyZOrder();
     }
 
     protected override void OnActivated(EventArgs e)
     {
         base.OnActivated(e);
-        SendToBottom();
+        ApplyZOrder();
     }
 
-    private void SendToBottom() =>
-        SetWindowPos(Handle, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    /// <summary>Al frente de todo si está fijado; si no, al fondo.</summary>
+    private void ApplyZOrder()
+    {
+        if (!IsHandleCreated) return;
+        if (_settings.WidgetPinned)
+            SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        else
+        {
+            SetWindowPos(Handle, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            SetWindowPos(Handle, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
 
-    private void OnDrag(object? sender, MouseEventArgs e)
+    /// <summary>Fija el widget al frente o lo regresa al fondo.</summary>
+    public void SetPinned(bool pinned)
+    {
+        _settings.WidgetPinned = pinned;
+        _settings.Save();
+        ApplyZOrder();
+        Render();
+        PinChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnMouseDownWidget(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
+        if (_pinRect.Contains(e.Location)) { SetPinned(!_settings.WidgetPinned); UpdateTip(); return; }
+        if (_linkRect.Contains(e.Location)) { L.OpenCompanySite(); return; }
         ReleaseCapture();
         SendMessage(Handle, WM_NCLBUTTONDOWN, HTCAPTION, IntPtr.Zero); // regresa al soltar el mouse
         _settings.WidgetX = Left;
         _settings.WidgetY = Top;
         _settings.Save();
-        SendToBottom();
+        ApplyZOrder();
+    }
+
+    private void OnMouseMoveWidget(object? sender, MouseEventArgs e) =>
+        SetHover(_pinRect.Contains(e.Location), _linkRect.Contains(e.Location));
+
+    private void SetHover(bool pin, bool link)
+    {
+        if (pin == _hoverPin && link == _hoverLink) return;
+        _hoverPin = pin;
+        _hoverLink = link;
+        Cursor = pin || link ? Cursors.Hand : Cursors.Default;
+        UpdateTip();
+        Render();
+    }
+
+    private void UpdateTip()
+    {
+        var text = _hoverPin ? L.T(_settings.WidgetPinned ? "pin.on" : "pin.off") : _hoverLink ? L.T("link.tip") : null;
+        if (text is null) _tip.Hide(this);
+        else _tip.Show(text, this, PointToClient(Cursor.Position + new Size(12, 18)), 4000);
     }
 
     private Point InitialLocation()
@@ -180,8 +234,12 @@ public sealed class WidgetForm : Form
         Render();
     }
 
-    /// <summary>Vuelve a dibujar con los ajustes actuales (medición, modo blanco, transparencia).</summary>
-    public void ApplySettings() => Render();
+    /// <summary>Vuelve a dibujar con los ajustes actuales (medición, modo blanco, transparencia, idioma, chincheta).</summary>
+    public void ApplySettings()
+    {
+        ApplyZOrder();
+        Render();
+    }
 
     private int ComputeHeight()
     {
@@ -288,12 +346,21 @@ public sealed class WidgetForm : Form
         Txt(g, "Tokenízate", title, c.Text, tx, 13);
         tx += Measure(g, "Tokenízate", title);
         Txt(g, "-meter", titleThin, c.Accent, tx, 13);
-        Txt(g, "Uso de Claude · " + Age(s), small, c.Muted, Pad + 27, 41);
+        Txt(g, L.T("widget.sub", Age(s)), small, c.Muted, Pad + 27, 41);
         if (other is not null && other.Percent >= 80)
-            Txt(g, $"⚠ {other.Name} {(int)Math.Round(other.Percent)} %", smallBold, c.Warn, Pad + 27, 58);
+            Txt(g, $"⚠ {L.LimitName(other)} {(int)Math.Round(other.Percent)} %", smallBold, c.Warn, Pad + 27, 58);
+
+        // Chincheta: fijar al frente / enviar al fondo
+        _pinRect = new RectangleF(W - Pad - 18, 16, 20, 20);
+        var pinColor = _settings.WidgetPinned ? (c.White ? Color.White : c.Accent) : _hoverPin ? c.Text : c.Muted;
+        if (_settings.WidgetPinned || _hoverPin)
+            using (var hb = new SolidBrush(Color.FromArgb(_settings.WidgetPinned ? 60 : 35, pinColor)))
+            using (var hp = TrayIconRenderer.RoundRect(RectangleF.Inflate(_pinRect, 2, 2), 6))
+                g.FillPath(hb, hp);
+        LineIcons.Pin(g, RectangleF.Inflate(_pinRect, -3, -3), pinColor, _settings.WidgetPinned, 1.5f);
 
         // Mini pantalla de reloj con el límite elegido + rótulo
-        var chip = new RectangleF(W - Pad - 100, 14, 100, 44);
+        var chip = new RectangleF(W - Pad - 100 - 26, 14, 100, 44);
         using (var p = TrayIconRenderer.RoundRect(chip, 8)) using (var b = new SolidBrush(c.ChipBg)) g.FillPath(b, p);
         var digits = sel is null ? "--" : ((int)Math.Round(sel.Percent)).ToString().PadLeft(3, ' ');
         SevenSegment.DrawText(g, digits, new RectangleF(chip.X + 6, chip.Y + 8, chip.Width - 30, chip.Height - 16), digitColor, 0.10f);
@@ -303,7 +370,7 @@ public sealed class WidgetForm : Form
         int y = 84;
         if (s is null)
         {
-            TextBox(g, _error ?? "Esperando la primera lectura…", small, _error is null ? c.Muted : c.Error, new RectangleF(Pad, y + 4, W - 2 * Pad, 36));
+            TextBox(g, _error ?? L.T("waiting"), small, _error is null ? c.Muted : c.Error, new RectangleF(Pad, y + 4, W - 2 * Pad, 36));
             y += 44;
         }
         else
@@ -317,7 +384,7 @@ public sealed class WidgetForm : Form
             if (s.SevenDay is { } d)
             {
                 var fill = c.White ? Color.White : PopupForm.SeverityColor(d.Severity) ?? c.Weekly;
-                DrawLimit(g, c, d with { Name = "Semana" }, fill, y, LineIcons.Calendar, label, small, metric == Metrics.Weekly);
+                DrawLimit(g, c, d with { Name = L.T("limit.week") }, fill, y, LineIcons.Calendar, label, small, metric == Metrics.Weekly);
                 y += 60;
             }
             foreach (var m in s.PerModel)
@@ -334,7 +401,7 @@ public sealed class WidgetForm : Form
             if (s.Breakdown.Count > 0)
             {
                 Separator(g, c, ref y);
-                Txt(g, "En qué lo usas · esta semana", small, c.Accent, Pad, y);
+                Txt(g, L.T("breakdown"), small, c.Accent, Pad, y);
                 y += 26;
                 foreach (var row in s.Breakdown) { DrawShare(g, c, row, y, label); y += 24; }
             }
@@ -343,10 +410,10 @@ public sealed class WidgetForm : Form
         if (_projects is { } pr)
         {
             Separator(g, c, ref y);
-            Txt(g, "Por proyecto · hoy", small, c.Accent, Pad, y);
+            Txt(g, L.T("projects"), small, c.Accent, Pad, y);
             y += 26;
             var top = PopupForm.TopProjects(pr);
-            if (top.Count == 0) { Txt(g, "Sin uso de Claude Code hoy", small, c.Muted, Pad + 22, y); y += 24; }
+            if (top.Count == 0) { Txt(g, L.T("projects.none"), small, c.Muted, Pad + 22, y); y += 24; }
             foreach (var row in top)
             {
                 LineIcons.Terminal(g, new RectangleF(Pad, y + 2, 14, 12), c.Muted, 1.5f);
@@ -355,27 +422,31 @@ public sealed class WidgetForm : Form
                 TextRight(g, ProjectUsage.Format(row.Today), label, c.Muted, W - Pad, y - 1);
                 y += 24;
             }
-            if (pr.RemoteProblem is { } prob) { Txt(g, "⚠ " + prob, small, c.Muted, Pad + 22, y); y += 20; }
+            if (pr.RemoteProblem is { } prob) { Txt(g, "⚠ " + L.T("remote.offline", prob), small, c.Muted, Pad + 22, y); y += 20; }
         }
 
         // Pie
         Separator(g, c, ref y);
         LineIcons.Code(g, new RectangleF(Pad, y + 3, 16, 11), c.Muted, 1.5f);
-        const string dev = "Develop by: ";
-        Txt(g, dev, small, c.Muted, Pad + 24, y);
-        Txt(g, "Del-Angel Tecnologías Informáticas", smallBold, c.Text, Pad + 24 + Measure(g, dev, small), y);
+        Txt(g, L.DevelopedBy, small, c.Muted, Pad + 24, y);
+        float lx = Pad + 24 + Measure(g, L.DevelopedBy, small);
+        // El nombre es un enlace al sitio: se subraya al pasar el mouse.
+        using var linkFont = new Font("Segoe UI Semibold", 8.5f, _hoverLink ? FontStyle.Underline : FontStyle.Regular);
+        Txt(g, L.Company, linkFont, _hoverLink && !c.White ? c.Accent : c.Text, lx, y);
+        _linkRect = new RectangleF(lx - 2, y - 3, Measure(g, L.Company, linkFont) + 4, 20);
     }
 
     private static void DrawLimit(Graphics g, Palette c, UsageLimit l, Color fill, int y,
         Action<Graphics, RectangleF, Color, float> icon, Font label, Font small, bool measured)
     {
         icon(g, new RectangleF(Pad, y + 2, 14, 14), c.Muted, 1.6f);
-        Txt(g, l.Name, label, c.Text, Pad + 22, y - 1);
+        var name = L.LimitName(l);
+        Txt(g, name, label, c.Text, Pad + 22, y - 1);
         if (measured)
         {
             // Marca discreta del límite que se está midiendo.
             using var b = new SolidBrush(c.Accent);
-            g.FillEllipse(b, Pad + 22 + g.MeasureString(l.Name, label, PointF.Empty, StringFormat.GenericTypographic).Width + 6, y + 6, 5, 5);
+            g.FillEllipse(b, Pad + 22 + g.MeasureString(name, label, PointF.Empty, StringFormat.GenericTypographic).Width + 6, y + 6, 5, 5);
         }
         TextRight(g, $"{(int)Math.Round(l.Percent)} %", label, c.Text, W - Pad, y - 1);
         var track = new RectangleF(Pad, y + 24, W - 2 * Pad, 7);
@@ -383,13 +454,13 @@ public sealed class WidgetForm : Form
         var filled = track with { Width = Math.Max(7, track.Width * (float)(l.Percent / 100)) };
         using (var p = TrayIconRenderer.RoundRect(filled, 3.5f)) using (var b = new SolidBrush(fill)) g.FillPath(b, p);
         if (l.ResetsAt is { } r)
-            Txt(g, "Se reinicia " + FormatReset(r), small, c.Muted, Pad, y + 36);
+            Txt(g, L.Resets(r), small, c.Muted, Pad, y + 36);
     }
 
     private static void DrawShare(Graphics g, Palette c, UsageShare row, int y, Font f)
     {
         LineIcons.ForShare(row.Key)(g, new RectangleF(Pad, y + 2, 14, 12), c.Muted, 1.5f);
-        Txt(g, row.Name, f, c.Text, Pad + 22, y - 1);
+        Txt(g, L.ShareName(row), f, c.Text, Pad + 22, y - 1);
         TextRight(g, $"{(int)Math.Round(row.Percent)} %", f, c.Muted, W - Pad, y - 1);
         var track = new RectangleF(Pad + 110, y + 7, W - 2 * Pad - 110 - 48, 5);
         using (var p = TrayIconRenderer.RoundRect(track, 2.5f)) using (var b = new SolidBrush(c.Track)) g.FillPath(b, p);
@@ -433,17 +504,14 @@ public sealed class WidgetForm : Form
 
     private static string Age(UsageSnapshot? s)
     {
-        if (s is null) return "sin datos";
+        if (s is null) return L.T("age.nodata");
         var min = (int)(DateTimeOffset.Now - s.FetchedAt).TotalMinutes;
-        return min <= 0 ? "ahora" : min == 1 ? "hace 1 min" : $"hace {min} min";
+        return min <= 0 ? L.T("age.now") : min == 1 ? L.T("age.1") : L.T("age.n", min);
     }
-
-    private static string FormatReset(DateTimeOffset r) =>
-        r.Date == DateTimeOffset.Now.Date ? $"a las {r:h:mm tt}" : $"el {r:ddd} a las {r:h:mm tt}";
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _ageTimer.Dispose();
+        if (disposing) { _ageTimer.Dispose(); _tip.Dispose(); }
         base.Dispose(disposing);
     }
 }

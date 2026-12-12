@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.1.0 — 2026-12-12
+
+- Interfaz en **español e inglés**: menú del ícono → "Idioma / Language". Por defecto, el idioma de Windows.
+- **Chincheta** en el widget para fijarlo al frente (o regresarlo al fondo); también en el menú del ícono.
+- "Developed by: Del-Angel Tecnologías Informáticas" con enlace a www.tecnologiasinformaticas.com en el widget, el popup y el README.
+- README en inglés (README.en.md) y captura en inglés.
+
 ## 1.0.0 — 2026-12-05
 
 - "Iniciar con Windows" (activado la primera vez) y acceso directo en el menú Inicio.

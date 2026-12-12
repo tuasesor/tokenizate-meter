@@ -17,6 +17,7 @@ public sealed class PopupForm : Form
     private static readonly Color Warn = Color.FromArgb(245, 150, 50);
 
     private const int SettingsHeight = 124; // sección de ajustes sobre los botones
+    private const int FooterHeight = 26;    // "Developed by" bajo los botones
 
     private readonly Settings _settings;
     private UsageSnapshot? _snap;
@@ -35,6 +36,8 @@ public sealed class PopupForm : Form
     private readonly Label _measureLabel;
     private readonly Label _transLabel;
     private readonly PictureBox _mood;
+    private readonly LinkLabel _dev;
+    private bool _widgetVisible = true;
     private readonly ToolTip _tip = new() { InitialDelay = 200 };
     private Mood.Level? _moodLevel;
 
@@ -57,9 +60,9 @@ public sealed class PopupForm : Form
         Width = 400;
         Height = 330;
 
-        _refresh = MakeButton("Actualizar", 108);
-        _quit = MakeButton("Salir", 82);
-        _widget = MakeButton("Ocultar widget", 138);
+        _refresh = MakeButton("", 108);
+        _quit = MakeButton("", 82);
+        _widget = MakeButton("", 138);
         SetIcon(_refresh, (g, r) => LineIcons.Refresh(g, r, Muted, 1.5f));
         SetIcon(_quit, (g, r) => LineIcons.Exit(g, r, Muted, 1.5f));
         SetIcon(_widget, (g, r) => LineIcons.Eye(g, r, Muted, crossed: true, 1.5f));
@@ -68,16 +71,15 @@ public sealed class PopupForm : Form
         _widget.Click += (_, _) => WidgetToggleRequested?.Invoke(this, EventArgs.Empty);
 
         // Ajustes
-        _measureLabel = MakeLabel("Medir:");
-        _tabSession = MakeButton("Sesión de 5 h", 118);
-        _tabWeekly = MakeButton("Semanal", 96);
+        _measureLabel = MakeLabel("");
+        _tabSession = MakeButton("", 128);
+        _tabWeekly = MakeButton("", 96);
         _tabSession.Height = _tabWeekly.Height = 28;
         _tabSession.Click += (_, _) => SetMetric(Metrics.Session);
         _tabWeekly.Click += (_, _) => SetMetric(Metrics.Weekly);
 
         _white = new CheckBox
         {
-            Text = "Widget en modo blanco",
             ForeColor = Text1,
             BackColor = Bg,
             FlatStyle = FlatStyle.Flat,
@@ -91,7 +93,7 @@ public sealed class PopupForm : Form
             Changed();
         };
 
-        _transLabel = MakeLabel("Transparencia del widget");
+        _transLabel = MakeLabel("");
         _trans = new TrackBar
         {
             Minimum = 0,
@@ -116,6 +118,23 @@ public sealed class PopupForm : Form
 
         _mood = new PictureBox { Size = new Size(44, 44), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Bg, Visible = false };
         Controls.Add(_mood);
+
+        // Pie: "Developed by: Del-Angel Tecnologías Informáticas" con enlace al sitio.
+        _dev = new LinkLabel
+        {
+            Text = L.DevelopedBy + L.Company,
+            AutoSize = true,
+            BackColor = Bg,
+            ForeColor = Muted,
+            LinkColor = Accent,
+            ActiveLinkColor = Text1,
+            VisitedLinkColor = Accent,
+            LinkBehavior = LinkBehavior.HoverUnderline,
+            Font = new Font("Segoe UI", 8.5f),
+            LinkArea = new LinkArea(L.DevelopedBy.Length, L.Company.Length),
+        };
+        _dev.LinkClicked += (_, _) => L.OpenCompanySite();
+        Controls.Add(_dev);
         Controls.AddRange([_refresh, _quit, _widget, _measureLabel, _tabSession, _tabWeekly, _white, _transLabel, _trans, _transValue]);
         Deactivate += (_, _) => Hide();
         SyncSettings();
@@ -171,10 +190,26 @@ public sealed class PopupForm : Form
             _white.Checked = _settings.WidgetWhite;
             _trans.Value = Math.Clamp(_settings.WidgetTransparency, _trans.Minimum, _trans.Maximum);
             _transValue.Text = $"{_trans.Value} %";
+            ApplyLanguage();
         }
         finally { _syncing = false; }
         UpdateMood();
         Invalidate();
+    }
+
+    /// <summary>Textos de los controles en el idioma activo.</summary>
+    private void ApplyLanguage()
+    {
+        _refresh.Text = L.T("btn.refresh");
+        _quit.Text = L.T("btn.quit");
+        _widget.Text = L.T(_widgetVisible ? "btn.hide" : "btn.show");
+        _measureLabel.Text = L.T("measure");
+        _tabSession.Text = L.T("limit.session");
+        _tabWeekly.Text = L.T("limit.weekly");
+        _white.Text = L.T("white");
+        _transLabel.Text = L.T("transparency");
+        _tip.SetToolTip(_dev, L.T("link.tip"));
+        PlaceWindow();
     }
 
     private static void StyleTab(Button b, bool on)
@@ -192,7 +227,7 @@ public sealed class PopupForm : Form
             : 2 * 48 + _snap.PerModel.Count * 48
               + (_snap.Breakdown.Count > 0 ? 30 + _snap.Breakdown.Count * 26 : 0);
         UpdateMood();
-        Height = 166 + body + ProjectsHeight() + (_error is null ? 0 : 40) + SettingsHeight + 60;
+        Height = 166 + body + ProjectsHeight() + (_error is null ? 0 : 40) + SettingsHeight + 60 + FooterHeight;
         PlaceWindow();
         Invalidate();
     }
@@ -201,13 +236,14 @@ public sealed class PopupForm : Form
     {
         var wa = Screen.PrimaryScreen!.WorkingArea;
         Location = new Point(wa.Right - Width - 12, wa.Bottom - Height - 12);
-        _quit.Location = new Point(Width - 20 - _quit.Width, Height - 48);
-        _refresh.Location = new Point(_quit.Left - 8 - _refresh.Width, Height - 48);
-        _widget.Location = new Point(_refresh.Left - 8 - _widget.Width, Height - 48);
+        _quit.Location = new Point(Width - 20 - _quit.Width, ButtonsTop);
+        _refresh.Location = new Point(_quit.Left - 8 - _refresh.Width, ButtonsTop);
+        _widget.Location = new Point(_refresh.Left - 8 - _widget.Width, ButtonsTop);
+        _dev.Location = new Point(20, Height - FooterHeight + 2);
 
-        int top = Height - 48 - SettingsHeight + 8;
+        int top = ButtonsTop - SettingsHeight + 8;
         _measureLabel.Location = new Point(40, top + 6);
-        _tabSession.Location = new Point(96, top);
+        _tabSession.Location = new Point(Math.Max(96, _measureLabel.Right + 8), top);
         _tabWeekly.Location = new Point(_tabSession.Right + 6, top);
         _white.Location = new Point(20, top + 40);
         _transLabel.Location = new Point(40, top + 78);
@@ -215,6 +251,8 @@ public sealed class PopupForm : Form
         _transValue.Location = new Point(_trans.Right + 6, top + 78);
         _mood.Location = new Point(Width - 20 - _mood.Width, 50);
     }
+
+    private int ButtonsTop => Height - 48 - FooterHeight;
 
     public void SetProjects(ProjectReport report)
     {
@@ -243,13 +281,14 @@ public sealed class PopupForm : Form
             old?.Dispose();
             _moodLevel = level;
         }
-        _tip.SetToolTip(_mood, $"Ánimo: {level.Meaning} ({Math.Round(sel.Percent)} % {Metrics.OfWhat(_settings.Metric)})");
+        _tip.SetToolTip(_mood, L.T("mood", level.Meaning, Math.Round(sel.Percent), Metrics.OfWhat(_settings.Metric)));
         _mood.Visible = true;
     }
 
     public void SetWidgetVisible(bool visible)
     {
-        _widget.Text = visible ? "Ocultar widget" : "Mostrar widget";
+        _widgetVisible = visible;
+        _widget.Text = L.T(visible ? "btn.hide" : "btn.show");
         SetIcon(_widget, (g, r) => LineIcons.Eye(g, r, Muted, crossed: visible, 1.5f));
     }
 
@@ -287,7 +326,7 @@ public sealed class PopupForm : Form
         TextRenderer.DrawText(g, "Tokenízate", bold, new Point(40, 10), Text1);
         var w = TextRenderer.MeasureText("Tokenízate", bold).Width;
         TextRenderer.DrawText(g, "-meter", Font, new Point(40 + w - 6, 11), Accent);
-        var upd = _snap is null ? "Claude" : $"Actualizado {_snap.FetchedAt:t}";
+        var upd = _snap is null ? "Claude" : L.T("updated", L.Time(_snap.FetchedAt));
         TextRenderer.DrawText(g, upd, small, new Rectangle(0, 12, Width - 18, 20), Muted, TextFormatFlags.Right);
         if (_snap is not null)
         {
@@ -296,7 +335,7 @@ public sealed class PopupForm : Form
         }
 
         // Íconos de la sección de ajustes
-        int st = Height - 48 - SettingsHeight + 8;
+        int st = ButtonsTop - SettingsHeight + 8;
         LineIcons.Gauge(g, new RectangleF(20, st + 7, 14, 13), Muted, 1.6f);
         LineIcons.Sliders(g, new RectangleF(20, st + 79, 14, 13), Muted, 1.5f);
 
@@ -315,14 +354,14 @@ public sealed class PopupForm : Form
         var text = sel is null ? "--" : ((int)Math.Round(pct)).ToString().PadLeft(3, ' ');
         SevenSegment.DrawText(g, text, new RectangleF(chip.X + 8, chip.Y + 8, chip.Width - 30, chip.Height - 16), color);
         TextRenderer.DrawText(g, "%", big, new Point((int)chip.Right - 24, (int)chip.Y + 12), color);
-        TextRenderer.DrawText(g, "MIDIENDO: " + Metrics.Tag(metric), tag, new Rectangle((int)chip.X, (int)chip.Bottom + 3, (int)chip.Width, 14),
+        TextRenderer.DrawText(g, L.T("measuring", Metrics.Tag(metric)), tag, new Rectangle((int)chip.X, (int)chip.Bottom + 3, (int)chip.Width, 14),
             Accent, TextFormatFlags.HorizontalCenter);
 
-        TextRenderer.DrawText(g, s is null ? "Sin datos" : Status(s), big, new Point(136, y + 2), Text1);
-        var sub = sel is null ? "Esperando la primera lectura…" : Subtitle(sel, metric);
+        TextRenderer.DrawText(g, s is null ? L.T("nodata") : Status(s), big, new Point(136, y + 2), Text1);
+        var sub = sel is null ? L.T("waiting") : Subtitle(sel, metric);
         TextRenderer.DrawText(g, sub, small, new Point(137, y + 24), Muted);
         if (other is not null && other.Percent >= 80)
-            TextRenderer.DrawText(g, $"⚠ {other.Name} {(int)Math.Round(other.Percent)} %", smallBold, new Point(137, y + 42), Warn);
+            TextRenderer.DrawText(g, $"⚠ {L.LimitName(other)} {(int)Math.Round(other.Percent)} %", smallBold, new Point(137, y + 42), Warn);
         y += 82;
 
         if (_error is not null)
@@ -340,7 +379,7 @@ public sealed class PopupForm : Form
             if (s.Breakdown.Count > 0)
             {
                 y += 6;
-                TextRenderer.DrawText(g, "En qué lo usas · esta semana", small, new Point(20, y), Accent);
+                TextRenderer.DrawText(g, L.T("breakdown"), small, new Point(20, y), Accent);
                 y += 24;
                 foreach (var row in s.Breakdown) { DrawShare(g, row, y); y += 26; }
             }
@@ -349,12 +388,12 @@ public sealed class PopupForm : Form
         if (_projects is { } pr)
         {
             y += 6;
-            TextRenderer.DrawText(g, "Por proyecto · hoy", small, new Point(20, y), Accent);
+            TextRenderer.DrawText(g, L.T("projects"), small, new Point(20, y), Accent);
             y += 24;
             var top = TopProjects(pr);
             if (top.Count == 0)
             {
-                TextRenderer.DrawText(g, "Sin uso de Claude Code hoy", small, new Point(40, y), Muted);
+                TextRenderer.DrawText(g, L.T("projects.none"), small, new Point(40, y), Muted);
                 y += 24;
             }
             foreach (var row in top)
@@ -369,14 +408,14 @@ public sealed class PopupForm : Form
             }
             if (pr.RemoteProblem is { } prob)
             {
-                TextRenderer.DrawText(g, "⚠ " + prob, small, new Point(40, y), Muted);
+                TextRenderer.DrawText(g, "⚠ " + L.T("remote.offline", prob), small, new Point(40, y), Muted);
                 y += 20;
             }
         }
 
         // Separador de la sección de ajustes
         using (var sep = new Pen(Color.FromArgb(55, 255, 255, 255)))
-            g.DrawLine(sep, 20, Height - 48 - SettingsHeight - 2, Width - 20, Height - 48 - SettingsHeight - 2);
+            g.DrawLine(sep, 20, ButtonsTop - SettingsHeight - 2, Width - 20, ButtonsTop - SettingsHeight - 2);
 
         using var border = new Pen(Color.FromArgb(60, 255, 255, 255));
         g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
@@ -386,14 +425,15 @@ public sealed class PopupForm : Form
     {
         using var f = new Font("Segoe UI", 9.5f);
         icon(g, new RectangleF(20, y + 3, 14, 14), Muted, 1.6f);
-        TextRenderer.DrawText(g, l.Name, f, new Point(40, y), Text1);
+        var name = L.LimitName(l);
+        TextRenderer.DrawText(g, name, f, new Point(40, y), Text1);
         if (measured)
         {
-            var nw = TextRenderer.MeasureText(g, l.Name, f).Width;
+            var nw = TextRenderer.MeasureText(g, name, f).Width;
             using var b = new SolidBrush(Accent);
             g.FillEllipse(b, 40 + nw + 2, y + 7, 5, 5);
         }
-        var right = $"{(int)Math.Round(l.Percent)} %" + (l.ResetsAt is { } r ? $" · reinicia {FormatReset(r)}" : "");
+        var right = $"{(int)Math.Round(l.Percent)} %" + (l.ResetsAt is { } r ? " · " + L.T("resets.short", L.ShortReset(r)) : "");
         TextRenderer.DrawText(g, right, f, new Rectangle(0, y, Width - 20, 20), Muted, TextFormatFlags.Right);
         var track = new RectangleF(20, y + 24, Width - 40, 6);
         using (var p = TrayIconRenderer.RoundRect(track, 3)) using (var b = new SolidBrush(Track)) g.FillPath(b, p);
@@ -406,7 +446,7 @@ public sealed class PopupForm : Form
     {
         using var f = new Font("Segoe UI", 9f);
         LineIcons.ForShare(row.Key)(g, new RectangleF(20, y + 3, 14, 12), Muted, 1.5f);
-        TextRenderer.DrawText(g, row.Name, f, new Point(40, y), Text1);
+        TextRenderer.DrawText(g, L.ShareName(row), f, new Point(40, y), Text1);
         TextRenderer.DrawText(g, $"{(int)Math.Round(row.Percent)} %", f, new Rectangle(0, y, Width - 20, 18), Muted, TextFormatFlags.Right);
         var track = new RectangleF(130, y + 7, Width - 130 - 64, 5);
         using (var p = TrayIconRenderer.RoundRect(track, 2.5f)) using (var b = new SolidBrush(Track)) g.FillPath(b, p);
@@ -419,17 +459,16 @@ public sealed class PopupForm : Form
     private static string Status(UsageSnapshot s)
     {
         var limits = new[] { s.FiveHour, s.SevenDay }.Concat(s.PerModel).OfType<UsageLimit>().ToList();
-        if (limits.Any(l => l.Percent >= 100)) return "Límite alcanzado";
-        if (limits.Any(l => IsCritical(l.Severity) || l.Severity == "warning")) return "Cerca del límite";
+        if (limits.Any(l => l.Percent >= 100)) return L.T("status.full");
+        if (limits.Any(l => IsCritical(l.Severity) || l.Severity == "warning")) return L.T("status.near");
         return SevenSegment.StatusFor(s.Worst);
     }
 
     /// <summary>Subtítulo: lo que queda, o cuándo se reinicia si ya se agotó.</summary>
     private static string Subtitle(UsageLimit sel, string metric)
     {
-        if (sel.Percent < 100) return $"Te queda {100 - (int)Math.Round(sel.Percent)} % {Metrics.OfWhat(metric)}";
-        if (sel.ResetsAt is not { } r) return "Llegaste al límite";
-        return r.Date == DateTimeOffset.Now.Date ? $"Se reinicia a las {r:h:mm tt}" : $"Se reinicia el {r:ddd} a las {r:h:mm tt}";
+        if (sel.Percent < 100) return L.T("left", 100 - (int)Math.Round(sel.Percent), Metrics.OfWhat(metric));
+        return sel.ResetsAt is { } r ? L.Resets(r) : L.T("reached");
     }
 
     internal static bool IsCritical(string? sev) => sev is "critical" or "error" or "exceeded" or "limited";
@@ -438,7 +477,4 @@ public sealed class PopupForm : Form
         IsCritical(sev) ? Color.FromArgb(240, 80, 70)
         : sev == "warning" ? Color.FromArgb(245, 150, 50)
         : null;
-
-    private static string FormatReset(DateTimeOffset r) =>
-        r.Date == DateTimeOffset.Now.Date ? r.ToString("h:mm tt") : r.ToString("ddd h:mm tt");
 }

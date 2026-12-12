@@ -1,15 +1,18 @@
 # Tokenízate-meter
 
+*Español · [English](README.en.md)*
+
 Medidor del uso de tu suscripción de Claude en la bandeja de Windows.
 
 - **Ícono en la bandeja** con el % usado en dígitos tipo reloj despertador que cambian de verde a naranja y a rojo.
 - **Popup** (clic en el ícono) con el detalle: sesión de 5 h, semanal, en qué lo usas, uso por proyecto y un emoticón de ánimo.
-- **Widget de escritorio** semitransparente que vive detrás de tus ventanas, como parte del fondo de pantalla.
+- **Widget de escritorio** semitransparente que vive detrás de tus ventanas, como parte del fondo de pantalla, o fijado al frente con la 📌 chincheta.
+- **En español o inglés**, se cambia desde el menú del ícono.
 - **Avisos** de Windows al 80 %, al 95 % y al llegar al límite.
 
 > Proyecto independiente, no afiliado ni respaldado por Anthropic. "Claude" es marca de Anthropic.
 
-Develop by: **Del-Angel Tecnologías Informáticas**
+Developed by: **[Del-Angel Tecnologías Informáticas](https://www.tecnologiasinformaticas.com)**
 
 ![Ícono en la barra de tareas](docs/bandeja.png)
 
@@ -45,7 +48,7 @@ No necesita instalar .NET: el `.exe` lo trae incluido.
 ## Uso
 
 - **Clic izquierdo** en el ícono: abre o cierra el popup.
-- **Clic derecho**: abrir detalle, actualizar, mostrar/ocultar widget, qué medir, modo blanco, iniciar con Windows y salir.
+- **Clic derecho**: abrir detalle, actualizar, mostrar/ocultar widget, fijar widget al frente, qué medir, modo blanco, **Idioma / Language** (Español o English), iniciar con Windows y salir.
 
 ### Qué se mide
 
@@ -54,6 +57,7 @@ En **Medir** eliges **Sesión de 5 h** o **Semanal**. Esa elección manda en los
 ### Widget
 
 - Se mueve arrastrándolo con el mouse; recuerda su posición.
+- **Chincheta** (arriba a la derecha): fija el widget **al frente**, encima de todas las ventanas. Otro clic lo regresa al fondo. También desde el menú del ícono: "Fijar widget al frente".
 - **Modo blanco**: todo el texto, íconos y barras en blanco, para leerse sobre cualquier fondo.
 - **Transparencia del widget** (0–90 %) en el popup: solo el fondo se vuelve transparente, el texto queda sólido.
 - Se oculta o se muestra desde el menú del ícono o el botón del popup.
@@ -87,6 +91,8 @@ Se guardan en `%APPDATA%\Tokenizate\settings.json`:
 | `Metric` | `"session"` o `"weekly"`: qué límite se mide. |
 | `WidgetVisible`, `WidgetX`, `WidgetY` | Visibilidad y posición del widget. |
 | `WidgetWhite` | Modo blanco del widget. |
+| `WidgetPinned` | Widget fijado al frente. |
+| `Language` | `"es"` o `"en"` (vacío = el idioma de Windows). |
 | `WidgetTransparency` | Transparencia del fondo del widget, 0–90. |
 | `RemoteHost`, `RemoteName` | Equipo remoto para el uso por proyecto (vacío = desactivado). |
 
@@ -115,6 +121,8 @@ Para regenerar las capturas de este README sin consultar la API:
 ```powershell
 Tokenizate.exe --preview docs --demo
 ```
+
+Los textos están en [src/Tokenizate/Strings.cs](src/Tokenizate/Strings.cs): para agregar un idioma basta otro diccionario.
 
 ## Créditos
 
