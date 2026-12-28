@@ -14,6 +14,14 @@ internal static class Program
             return;
         }
 
+        // Pruebas de la fórmula del ritmo semanal: Tokenizate.exe --selftest (código de salida 0 = todo bien).
+        if (args.Length >= 1 && args[0] == "--selftest")
+        {
+            var fails = Pace.SelfTest();
+            Console.WriteLine(fails.Count == 0 ? "OK: ritmo semanal" : "FALLAN:\n- " + string.Join("\n- ", fails));
+            Environment.Exit(fails.Count == 0 ? 0 : 1);
+        }
+
         using var mutex = new Mutex(true, "Tokenizate-meter-single-instance", out bool first);
         if (!first) return; // ya hay una instancia corriendo
 
@@ -27,13 +35,13 @@ internal sealed class TrayApp : ApplicationContext
 {
     // La consulta de uso tiene límite de frecuencia (429): cada 2 min basta y se espacia más si lo pide.
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(30);
     private TimeSpan _backoff = Interval;
 
     private readonly NotifyIcon _tray;
     private readonly Settings _settings = Settings.Load();
     private readonly PopupForm _popup;
-    private readonly ToolStripMenuItem _mOpen, _mRefresh, _mSession, _mWeekly, _mWhite, _mPin, _mStartup, _mLang, _mQuit;
+    private readonly ToolStripMenuItem _mOpen, _mRefresh, _mSession, _mWeekly, _mWhite, _mPin, _mPaceAlert, _mStartup, _mLang, _mQuit;
     private readonly Dictionary<string, ToolStripMenuItem> _mLangs = [];
     private UsageSnapshot? _last;
     private readonly WidgetForm _widget;
@@ -44,6 +52,7 @@ internal sealed class TrayApp : ApplicationContext
     private bool _projBusy;
     private Icon? _currentIcon;
     private int _lastAlert; // 0, 80, 95 o 100: último umbral avisado en la sesión actual
+    private string? _lastPaceAlert; // semana y día del último aviso de ritmo (uno por día)
 
     public TrayApp()
     {
@@ -59,7 +68,8 @@ internal sealed class TrayApp : ApplicationContext
         _mSession = new ToolStripMenuItem("", null, (_, _) => SetMetric(Metrics.Session));
         _mWeekly = new ToolStripMenuItem("", null, (_, _) => SetMetric(Metrics.Weekly));
         _mWhite = new ToolStripMenuItem("", null, (_, _) => { _settings.WidgetWhite = !_settings.WidgetWhite; _settings.Save(); ApplySettings(); });
-        menu.Items.AddRange([_mSession, _mWeekly, _mWhite, new ToolStripSeparator()]);
+        _mPaceAlert = new ToolStripMenuItem("", null, (_, _) => { _settings.PaceAlert = !_settings.PaceAlert; _settings.Save(); SyncMenu(); });
+        menu.Items.AddRange([_mSession, _mWeekly, _mWhite, _mPaceAlert, new ToolStripSeparator()]);
         _mLang = new ToolStripMenuItem("");
         foreach (var lang in L.Available)
         {
@@ -126,12 +136,15 @@ internal sealed class TrayApp : ApplicationContext
             _popup.SetData(snap, null);
             _widget.SetData(snap, null);
             MaybeAlert(snap);
+            MaybePaceAlert(snap);
+            StatusLog.Write("ok");
             _backoff = Interval;
             _timer.Interval = (int)Interval.TotalMilliseconds;
         }
         catch (RateLimitedException rl)
         {
             // Se conserva la última lectura y se espera lo que pida la API (o el doble cada vez, hasta 15 min).
+            StatusLog.Write("429");
             _backoff = TimeSpan.FromTicks(Math.Min(MaxBackoff.Ticks, _backoff.Ticks * 2));
             var wait = rl.RetryAfter is { } ra && ra > TimeSpan.Zero ? ra : _backoff;
             _timer.Interval = (int)Math.Max(30_000, wait.TotalMilliseconds);
@@ -142,6 +155,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         catch (Exception ex)
         {
+            StatusLog.Write("error: " + ex.GetType().Name + ": " + ex.Message);
             var msg = ex is UsageException ? ex.Message : L.T("error.generic");
             _tray.Text = Truncate("Tokenízate-meter: " + msg);
             _popup.SetData(null, msg);
@@ -160,7 +174,8 @@ internal sealed class TrayApp : ApplicationContext
         SetIcon(sel?.Percent);
         _tray.Text = Truncate($"{Metrics.Label(m)}: {Math.Round(sel?.Percent ?? 0)} %" +
             (sel?.ResetsAt is { } r ? " · " + L.T("resets.short", L.ShortReset(r)) : "") +
-            (other is not null ? $" · {L.LimitName(other)}: {Math.Round(other.Percent)} %" : ""));
+            (other is not null ? $" · {L.LimitName(other)}: {Math.Round(other.Percent)} %" : "") +
+            (Pace.For(snap.SevenDay, DateTimeOffset.Now) is { } pace ? " · " + L.T("pace.tray", Pace.ShortName(pace.State)) : ""));
     }
 
     private void SetMetric(string metric)
@@ -217,6 +232,8 @@ internal sealed class TrayApp : ApplicationContext
         _mSession.Text = L.T("menu.measure.session");
         _mWeekly.Text = L.T("menu.measure.weekly");
         _mWhite.Text = L.T("white");
+        _mPaceAlert.Text = L.T("menu.pacealert");
+        _mPaceAlert.Checked = _settings.PaceAlert;
         _mLang.Text = L.T("menu.lang");
         foreach (var (lang, item) in _mLangs) item.Checked = lang == L.Lang;
         _mStartup.Text = L.T("menu.startup");
@@ -273,6 +290,19 @@ internal sealed class TrayApp : ApplicationContext
             _ => (L.T("alert.title", Math.Round(worst)), L.T("alert.80") + reset, ToolTipIcon.Info),
         };
         _tray.ShowBalloonTip(8000, title, body, icon);
+    }
+
+    /// <summary>Un aviso por día cuando el uso semanal pasa del tope permitido hasta hoy.</summary>
+    private void MaybePaceAlert(UsageSnapshot snap)
+    {
+        if (!_settings.PaceAlert || Pace.For(snap.SevenDay, DateTimeOffset.Now) is not { } p || p.State == PaceState.Within) return;
+        var key = $"{p.WeekStart:yyyyMMddHH}-{p.Day}";
+        if (key == _lastPaceAlert || key == _settings.LastPaceAlert) return;
+        _lastPaceAlert = key;
+        _settings.LastPaceAlert = key;
+        _settings.Save();
+        var reset = snap.SevenDay?.ResetsAt is { } r ? " " + L.Resets(r) + "." : "";
+        _tray.ShowBalloonTip(8000, L.T("alert.pace.title"), L.T("alert.pace.body", p.Day, p.Used, p.Allowed) + reset, ToolTipIcon.Warning);
     }
 
     private void SetIcon(double? percent)

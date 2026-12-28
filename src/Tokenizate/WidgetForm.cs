@@ -248,7 +248,7 @@ public sealed class WidgetForm : Form
         else
         {
             if (_snap.FiveHour is not null) h += 60;
-            if (_snap.SevenDay is not null) h += 60;
+            if (_snap.SevenDay is not null) h += 60 + (Pace.For(_snap.SevenDay, DateTimeOffset.Now) is null ? 0 : 18);
             h += _snap.PerModel.Count * 60;
             if (_snap.Breakdown.Count > 0) h += 18 + 26 + _snap.Breakdown.Count * 24;
         }
@@ -384,8 +384,17 @@ public sealed class WidgetForm : Form
             if (s.SevenDay is { } d)
             {
                 var fill = c.White ? Color.White : PopupForm.SeverityColor(d.Severity) ?? c.Weekly;
-                DrawLimit(g, c, d with { Name = L.T("limit.week") }, fill, y, LineIcons.Calendar, label, small, metric == Metrics.Weekly);
+                var pace = Pace.For(d, DateTimeOffset.Now);
+                DrawLimit(g, c, d with { Name = L.T("limit.week") }, fill, y, LineIcons.Calendar, label, small, metric == Metrics.Weekly, pace?.Allowed);
                 y += 60;
+                if (pace is not null)
+                {
+                    // "Ritmo: dentro (35 / 42.9 %)" con un punto del color del estado.
+                    var pc = c.White ? Color.White : Pace.ColorFor(pace.State);
+                    using (var b = new SolidBrush(pc)) g.FillEllipse(b, Pad + 1, y - 4, 6, 6);
+                    Txt(g, L.T("pace.short", Pace.ShortName(pace.State), pace.Used, pace.Allowed), smallBold, pc, Pad + 12, y - 8);
+                    y += 18;
+                }
             }
             foreach (var m in s.PerModel)
             {
@@ -437,7 +446,7 @@ public sealed class WidgetForm : Form
     }
 
     private static void DrawLimit(Graphics g, Palette c, UsageLimit l, Color fill, int y,
-        Action<Graphics, RectangleF, Color, float> icon, Font label, Font small, bool measured)
+        Action<Graphics, RectangleF, Color, float> icon, Font label, Font small, bool measured, double? marker = null)
     {
         icon(g, new RectangleF(Pad, y + 2, 14, 14), c.Muted, 1.6f);
         var name = L.LimitName(l);
@@ -453,6 +462,7 @@ public sealed class WidgetForm : Form
         using (var p = TrayIconRenderer.RoundRect(track, 3.5f)) using (var b = new SolidBrush(c.Track)) g.FillPath(b, p);
         var filled = track with { Width = Math.Max(7, track.Width * (float)(l.Percent / 100)) };
         using (var p = TrayIconRenderer.RoundRect(filled, 3.5f)) using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+        if (marker is { } m) PopupForm.DrawMarker(g, track, m, c.Text);
         if (l.ResetsAt is { } r)
             Txt(g, L.Resets(r), small, c.Muted, Pad, y + 36);
     }

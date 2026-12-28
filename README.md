@@ -8,7 +8,8 @@ Medidor del uso de tu suscripción de Claude en la bandeja de Windows.
 - **Popup** (clic en el ícono) con el detalle: sesión de 5 h, semanal, en qué lo usas, uso por proyecto y un emoticón de ánimo.
 - **Widget de escritorio** semitransparente que vive detrás de tus ventanas, como parte del fondo de pantalla, o fijado al frente con la 📌 chincheta.
 - **En español o inglés**, se cambia desde el menú del ícono.
-- **Avisos** de Windows al 80 %, al 95 % y al llegar al límite.
+- **Ritmo semanal**: te dice si vas dentro del promedio diario (100 % ÷ 7 días) o arriba de él.
+- **Avisos** de Windows al 80 %, al 95 % y al llegar al límite, y uno al día si vas arriba del ritmo.
 
 > Proyecto independiente, no afiliado ni respaldado por Anthropic. "Claude" es marca de Anthropic.
 
@@ -54,6 +55,19 @@ No necesita instalar .NET: el `.exe` lo trae incluido.
 
 En **Medir** eliges **Sesión de 5 h** o **Semanal**. Esa elección manda en los dígitos del ícono, del widget y del popup, y siempre se indica cuál es ("5 H" o "SEMANA"). Si el otro límite pasa de 80 % aparece un aviso pequeño (por ejemplo "⚠ Semanal 81 %"). Los avisos de Windows usan siempre el más alto de los dos.
 
+### Ritmo semanal
+
+¿Vas bien para que la cuota semanal te alcance los 7 días? Se reparte en partes iguales: **100 % ÷ 7 ≈ 14.3 % por día**.
+
+- La semana empieza 7 días antes de su reinicio, y **los días cortan a la hora del reinicio** (por ejemplo, a las 6:00 a. m.), no a medianoche.
+- **Día N** = días completos desde el inicio + 1 (de 1 a 7). **Permitido hasta hoy** = N × 14.3 %.
+- **Dentro del ritmo** (verde) si llevas eso o menos; **un poco arriba** (naranja) hasta 5 puntos más; **arriba del ritmo** (rojo) si pasas de ahí.
+- También ves cuánto te queda para hoy y tu promedio diario (lo que llevas ÷ N).
+
+Ejemplo: si la semana arrancó el sábado a las 6:00 a. m., el lunes a las 10:00 a. m. es el día 3 y tienes permitido hasta 42.9 %. Con 35 % vas **dentro**; con 43 % vas **arriba**. Ojo: el lunes a las 5:00 a. m. todavía es el día 2 (28.6 %).
+
+En el popup aparece bajo la barra semanal y con una **rayita blanca** en la barra que marca el tope de hoy; en el widget, la misma rayita y la línea "Ritmo: dentro (35 / 42.9 %)"; en el tooltip del ícono, "Ritmo: dentro/arriba". El aviso diario se desactiva en el menú del ícono: "Avisar si voy arriba del ritmo".
+
 ### Widget
 
 - Se mueve arrastrándolo con el mouse; recuerda su posición.
@@ -92,6 +106,7 @@ Se guardan en `%APPDATA%\Tokenizate\settings.json`:
 | `WidgetVisible`, `WidgetX`, `WidgetY` | Visibilidad y posición del widget. |
 | `WidgetWhite` | Modo blanco del widget. |
 | `WidgetPinned` | Widget fijado al frente. |
+| `PaceAlert` | Aviso diario si vas arriba del ritmo semanal (por defecto, sí). |
 | `Language` | `"es"` o `"en"` (vacío = el idioma de Windows). |
 | `WidgetTransparency` | Transparencia del fondo del widget, 0–90. |
 | `RemoteHost`, `RemoteName` | Equipo remoto para el uso por proyecto (vacío = desactivado). |
@@ -106,7 +121,7 @@ La última lectura de uso se guarda en `%APPDATA%\Tokenizate\last-usage.json` (n
 
 ## Aviso
 
-La consulta de uso (`/api/oauth/usage`) no está documentada oficialmente por Anthropic y podría cambiar o dejar de funcionar sin aviso. También tiene límite de frecuencia: la app consulta cada 2 min y, si Anthropic pide esperar (error 429), espacia los reintentos hasta 15 min conservando la última lectura.
+La consulta de uso (`/api/oauth/usage`) no está documentada oficialmente por Anthropic y podría cambiar o dejar de funcionar sin aviso. También tiene límite de frecuencia: la app consulta cada 2 min y, si Anthropic pide esperar (error 429), espacia los reintentos hasta 30 min conservando la última lectura.
 
 ## Compilar desde el código
 
@@ -121,6 +136,10 @@ Para regenerar las capturas de este README sin consultar la API:
 ```powershell
 Tokenizate.exe --preview docs --demo
 ```
+
+Pruebas de la fórmula del ritmo: `Tokenizate.exe --selftest` (código de salida 0 = todo bien).
+
+Si la lectura se ve vieja, `%APPDATA%\Tokenizate\status.log` dice qué respondió Anthropic en cada consulta (ok, 429 o el error; nunca tokens).
 
 Los textos están en [src/Tokenizate/Strings.cs](src/Tokenizate/Strings.cs): para agregar un idioma basta otro diccionario.
 

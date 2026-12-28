@@ -27,6 +27,12 @@ public sealed class Settings
     /// <summary>Widget fijado al frente (encima de las ventanas) en lugar de vivir al fondo.</summary>
     public bool WidgetPinned { get; set; }
 
+    /// <summary>Aviso de Windows (uno por día) si el uso semanal va arriba del ritmo de 100/7 % por día.</summary>
+    public bool PaceAlert { get; set; } = true;
+
+    /// <summary>Semana y día del último aviso de ritmo, para no repetirlo al reiniciar la app.</summary>
+    public string? LastPaceAlert { get; set; }
+
     /// <summary>Idioma de la interfaz: "es" o "en". Vacío = el de Windows.</summary>
     public string? Language { get; set; }
 

@@ -18,6 +18,7 @@ public sealed class PopupForm : Form
 
     private const int SettingsHeight = 124; // sección de ajustes sobre los botones
     private const int FooterHeight = 26;    // "Developed by" bajo los botones
+    private const int PaceHeight = 60;      // "Ritmo semanal" bajo la barra semanal
 
     private readonly Settings _settings;
     private UsageSnapshot? _snap;
@@ -225,7 +226,8 @@ public sealed class PopupForm : Form
         _error = error;
         int body = _snap is null ? 40
             : 2 * 48 + _snap.PerModel.Count * 48
-              + (_snap.Breakdown.Count > 0 ? 30 + _snap.Breakdown.Count * 26 : 0);
+              + (_snap.Breakdown.Count > 0 ? 30 + _snap.Breakdown.Count * 26 : 0)
+              + (Pace.For(_snap.SevenDay, DateTimeOffset.Now) is null ? 0 : PaceHeight);
         UpdateMood();
         Height = 166 + body + ProjectsHeight() + (_error is null ? 0 : 40) + SettingsHeight + 60 + FooterHeight;
         PlaceWindow();
@@ -373,7 +375,13 @@ public sealed class PopupForm : Form
         if (s is not null)
         {
             if (s.FiveHour is { } f) { DrawLimit(g, f, SeverityColor(f.Severity) ?? SevenSegment.ColorFor(f.Percent), y, metric == Metrics.Session, LineIcons.Clock); y += 48; }
-            if (s.SevenDay is { } d) { DrawLimit(g, d, SeverityColor(d.Severity) ?? Weekly, y, metric == Metrics.Weekly, LineIcons.Calendar); y += 48; }
+            if (s.SevenDay is { } d)
+            {
+                var pace = Pace.For(d, DateTimeOffset.Now);
+                DrawLimit(g, d, SeverityColor(d.Severity) ?? Weekly, y, metric == Metrics.Weekly, LineIcons.Calendar, pace?.Allowed);
+                y += 48;
+                if (pace is not null) { DrawPace(g, pace, y, small, smallBold); y += PaceHeight; }
+            }
             foreach (var m in s.PerModel) { DrawLimit(g, m, SeverityColor(m.Severity) ?? Weekly, y, false, LineIcons.Chip); y += 48; }
 
             if (s.Breakdown.Count > 0)
@@ -421,7 +429,18 @@ public sealed class PopupForm : Form
         g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
     }
 
-    private void DrawLimit(Graphics g, UsageLimit l, Color fill, int y, bool measured, Action<Graphics, RectangleF, Color, float> icon)
+    /// <summary>Ritmo semanal: estado, tope permitido hasta hoy y lo que queda para hoy.</summary>
+    private void DrawPace(Graphics g, PaceInfo p, int y, Font small, Font smallBold)
+    {
+        var col = Pace.ColorFor(p.State);
+        using (var b = new SolidBrush(col)) g.FillEllipse(b, 40, y + 5, 7, 7);
+        TextRenderer.DrawText(g, L.T("pace.title", Pace.ShortName(p.State), p.Day), smallBold, new Point(52, y), col);
+        TextRenderer.DrawText(g, L.T("pace.detail", p.Allowed, p.Used), small, new Point(52, y + 18), Muted);
+        TextRenderer.DrawText(g, L.T("pace.detail2", p.Remaining, p.DailyAverage, Pace.DailyQuota), small, new Point(52, y + 36), Muted);
+    }
+
+    private void DrawLimit(Graphics g, UsageLimit l, Color fill, int y, bool measured, Action<Graphics, RectangleF, Color, float> icon,
+        double? marker = null)
     {
         using var f = new Font("Segoe UI", 9.5f);
         icon(g, new RectangleF(20, y + 3, 14, 14), Muted, 1.6f);
@@ -439,6 +458,15 @@ public sealed class PopupForm : Form
         using (var p = TrayIconRenderer.RoundRect(track, 3)) using (var b = new SolidBrush(Track)) g.FillPath(b, p);
         var filled = track with { Width = Math.Max(6, track.Width * (float)(l.Percent / 100)) };
         using (var p = TrayIconRenderer.RoundRect(filled, 3)) using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+        if (marker is { } m) DrawMarker(g, track, m, Text1);
+    }
+
+    /// <summary>Rayita vertical sobre la barra en la posición del tope permitido hasta hoy.</summary>
+    internal static void DrawMarker(Graphics g, RectangleF track, double percent, Color color)
+    {
+        float x = track.X + track.Width * (float)(Math.Clamp(percent, 0, 100) / 100);
+        using var pen = new Pen(color, 2f);
+        g.DrawLine(pen, x, track.Y - 4, x, track.Bottom + 4);
     }
 
     /// <summary>Barrita compacta: nombre a la izquierda, % a la derecha y barra en medio.</summary>

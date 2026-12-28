@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.2.0 — 2026-12-28
+
+- **Ritmo semanal**: compara tu uso semanal con el promedio diario (100 % ÷ 7 por día, con los días cortando a la hora del reinicio). Sección en el popup, rayita del tope de hoy en la barra semanal (popup y widget), línea en el widget y estado en el tooltip.
+- Aviso de Windows una vez al día si vas arriba del ritmo (menú: "Avisar si voy arriba del ritmo").
+- `--selftest` con pruebas de la fórmula.
+- `status.log` con el resultado de cada consulta, para diagnosticar lecturas viejas; espera máxima ante 429 de 30 min.
+
 ## 1.1.0 — 2026-12-12
 
 - Interfaz en **español e inglés**: menú del ícono → "Idioma / Language". Por defecto, el idioma de Windows.

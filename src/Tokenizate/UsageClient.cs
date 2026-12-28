@@ -3,11 +3,11 @@ using System.Text.Json;
 
 namespace Tokenizate;
 
-/// <summary>Un límite con su porcentaje usado (0–100) y la hora en que se reinicia.</summary>
-/// <remarks>Severity es la que reporta la API en limits[] ("normal", "warning", …), si viene.</remarks>
+/// <summary>Un lÃ­mite con su porcentaje usado (0â€“100) y la hora en que se reinicia.</summary>
+/// <remarks>Severity es la que reporta la API en limits[] ("normal", "warning", â€¦), si viene.</remarks>
 public sealed record UsageLimit(string Name, double Percent, DateTimeOffset? ResetsAt, string? Severity = null);
 
-/// <summary>Una fila de "En qué lo usas": nombre (Claude Code, Chats…) y % del uso semanal.</summary>
+/// <summary>Una fila de "En quÃ© lo usas": nombre (Claude Code, Chatsâ€¦) y % del uso semanal.</summary>
 public sealed record UsageShare(string Key, string Name, double Percent);
 
 public sealed record UsageSnapshot(
@@ -17,21 +17,21 @@ public sealed record UsageSnapshot(
     IReadOnlyList<UsageShare> Breakdown,
     DateTimeOffset FetchedAt)
 {
-    /// <summary>El límite más apretado: es el que manda en el color del semáforo.</summary>
+    /// <summary>El lÃ­mite mÃ¡s apretado: es el que manda en el color del semÃ¡foro.</summary>
     public double Worst => Math.Max(FiveHour?.Percent ?? 0, SevenDay?.Percent ?? 0);
 }
 
 /// <summary>
-/// Lee el uso de la suscripción con el inicio de sesión de Claude Code
-/// (%USERPROFILE%\.claude\.credentials.json → claudeAiOauth.accessToken).
-/// El token solo se envía a api.anthropic.com y nunca se guarda ni se registra.
-/// Nota: este endpoint no está documentado oficialmente y puede cambiar.
+/// Lee el uso de la suscripciÃ³n con el inicio de sesiÃ³n de Claude Code
+/// (%USERPROFILE%\.claude\.credentials.json â†’ claudeAiOauth.accessToken).
+/// El token solo se envÃ­a a api.anthropic.com y nunca se guarda ni se registra.
+/// Nota: este endpoint no estÃ¡ documentado oficialmente y puede cambiar.
 /// </summary>
 public sealed class UsageClient : IDisposable
 {
     private const string Endpoint = "https://api.anthropic.com/api/oauth/usage";
 
-    // Nombres internos de los límites; el texto visible sale de L.LimitName en el idioma activo.
+    // Nombres internos de los lÃ­mites; el texto visible sale de L.LimitName en el idioma activo.
     public const string SessionName = "session";
     public const string WeeklyName = "weekly";
     public const string ModelName = "model";
@@ -45,7 +45,7 @@ public sealed class UsageClient : IDisposable
         var req = new HttpRequestMessage(HttpMethod.Get, Endpoint);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-        req.Headers.UserAgent.ParseAdd("tokenizate-meter/1.1");
+        req.Headers.UserAgent.ParseAdd("tokenizate-meter/1.2");
         return _http.SendAsync(req, ct);
     }
 
@@ -80,7 +80,7 @@ public sealed class UsageClient : IDisposable
             throw new UsageException(L.T("error.expired"));
         if ((int)res.StatusCode == 429)
         {
-            // Demasiadas consultas: la API dice cuánto esperar (Retry-After); si no, se usa el respaldo del llamador.
+            // Demasiadas consultas: la API dice cuÃ¡nto esperar (Retry-After); si no, se usa el respaldo del llamador.
             var ra = res.Headers.RetryAfter;
             TimeSpan? wait = ra?.Delta ?? (ra?.Date is { } d ? d - DateTimeOffset.UtcNow : null);
             throw new RateLimitedException(wait);
@@ -105,10 +105,10 @@ public sealed class UsageClient : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
             File.WriteAllText(CachePath, json);
         }
-        catch (Exception) { /* no es crítico */ }
+        catch (Exception) { /* no es crÃ­tico */ }
     }
 
-    /// <summary>Última lectura guardada, para mostrar algo al arrancar mientras llega la nueva.</summary>
+    /// <summary>Ãšltima lectura guardada, para mostrar algo al arrancar mientras llega la nueva.</summary>
     public static UsageSnapshot? LoadCached()
     {
         try
@@ -134,7 +134,7 @@ public sealed class UsageClient : IDisposable
         UsageLimit? Window(string prop, string name, string group)
         {
             if (!root.TryGetProperty(prop, out var w) || w.ValueKind != JsonValueKind.Object) return null;
-            // La API real trae "utilization_precise" (p. ej. 55.5) además de "utilization" redondeado.
+            // La API real trae "utilization_precise" (p. ej. 55.5) ademÃ¡s de "utilization" redondeado.
             var pct = w.TryGetProperty("utilization_precise", out var up) && up.ValueKind == JsonValueKind.Number
                 ? Math.Clamp(up.GetDouble(), 0, 100)
                 : ReadPercent(w, "utilization");
@@ -146,8 +146,8 @@ public sealed class UsageClient : IDisposable
         {
             foreach (var l in limits.EnumerateArray())
             {
-                // En la API real, limits[] repite la sesión ("session") y la semana ("weekly") con scope = null.
-                // Esos ya se muestran arriba, así que aquí solo entran los límites con modelo (scope.model).
+                // En la API real, limits[] repite la sesiÃ³n ("session") y la semana ("weekly") con scope = null.
+                // Esos ya se muestran arriba, asÃ­ que aquÃ­ solo entran los lÃ­mites con modelo (scope.model).
                 if (!l.TryGetProperty("scope", out var scope) || scope.ValueKind != JsonValueKind.Object
                     || !scope.TryGetProperty("model", out var model) || model.ValueKind != JsonValueKind.Object)
                     continue;
@@ -158,7 +158,7 @@ public sealed class UsageClient : IDisposable
             }
         }
 
-        // "En qué lo usas": seven_day_breakdown.rows[] → display_name + percent (reparto del uso semanal).
+        // "En quÃ© lo usas": seven_day_breakdown.rows[] â†’ display_name + percent (reparto del uso semanal).
         var breakdown = new List<UsageShare>();
         if (root.TryGetProperty("seven_day_breakdown", out var bd) && bd.ValueKind == JsonValueKind.Object
             && bd.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
@@ -189,7 +189,7 @@ public sealed class UsageClient : IDisposable
 
 public class UsageException(string message) : Exception(message);
 
-/// <summary>La API respondió 429 (demasiadas consultas).</summary>
+/// <summary>La API respondiÃ³ 429 (demasiadas consultas).</summary>
 public sealed class RateLimitedException(TimeSpan? retryAfter)
     : UsageException(L.T("error.ratelimit"))
 {
