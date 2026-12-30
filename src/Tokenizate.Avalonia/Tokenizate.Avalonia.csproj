@@ -8,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Tokenizate2</AssemblyName>
     <RootNamespace>Tokenizate.Ui</RootNamespace>
+    <AssemblyTitle>Tokenízate-meter</AssemblyTitle>
     <Product>Tokenízate-meter</Product>
     <Company>Del-Angel Tecnologías Informáticas</Company>
     <Version>2.0.0</Version>

@@ -20,6 +20,9 @@ internal sealed class SettingsWindow : Window
     private readonly AppSettings _settings;
     private readonly Action _changed;
     private readonly Func<(UsageSnapshot? Snapshot, ProjectReport? Projects)> _data;
+    /// <summary>Muestra un aviso de prueba; false si el sistema no lo aceptó.</summary>
+    public Func<bool>? TestAlert { get; init; }
+    private string? _alertMessage; // resultado de la prueba o del arranque
     private readonly HashSet<string> _expanded = [];
     private readonly Vector[] _offsets = new Vector[4];
     private Palette _p = Palette.Resolve(AppSettings.Dark);
@@ -132,6 +135,21 @@ internal sealed class SettingsWindow : Window
         Field(panel, IconKind.Globe, L.T("set.language"), Choice(
             L.Available.Select(x => (x, L.NativeName(x))).ToArray(), L.Lang, v => _settings.Language = v));
         panel.Children.Add(Check(IconKind.PinOff, L.T("menu.pin.top"), _settings.Pinned, v => Change(() => _settings.Pinned = v)));
+        panel.Children.Add(Check(IconKind.Power, L.T("set.autostart"), Autostart.IsEnabled(), v =>
+        {
+            _alertMessage = Autostart.Set(v) ? null : "err.autostart";
+            Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild); // el control que lo pide se reconstruye
+        }));
+
+        Heading(panel, IconKind.Bell, L.T("alerts.title"));
+        panel.Children.Add(Check(IconKind.Warning, L.T("alerts.limit"), _settings.LimitAlerts, v => Change(() => _settings.LimitAlerts = v)));
+        panel.Children.Add(Check(IconKind.Calendar, L.T("menu.pacealert"), _settings.PaceAlert, v => Change(() => _settings.PaceAlert = v)));
+        panel.Children.Add(Buttons(Command(IconKind.Bell, L.T("alerts.test"), () =>
+        {
+            _alertMessage = TestAlert?.Invoke() == true ? "alerts.sent" : "err.alerts";
+            Avalonia.Threading.Dispatcher.UIThread.Post(Rebuild); // el control que lo pide se reconstruye
+        })));
+        if (_alertMessage is { } m) panel.Children.Add(m.StartsWith("err.") ? Warn(L.T(m)) : Note(L.T(m)));
         return panel;
     }
 

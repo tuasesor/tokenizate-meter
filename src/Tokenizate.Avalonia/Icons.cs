@@ -8,7 +8,7 @@ namespace Tokenizate.Ui;
 public enum IconKind
 {
     Gauge, Clock, Calendar, Chip, PinOn, PinOff, Window, Terminal, Bubble, Dots, Refresh, Eye, EyeOff, Exit, Sliders, Code,
-    Gear, Expand, Compact, Theme, Drop, Layers, Globe, Up, Down, Check, Warning, Ruler, Image, Plus, Close, Export, Import,
+    Gear, Expand, Compact, Theme, Drop, Layers, Globe, Up, Down, Check, Warning, Ruler, Image, Plus, Close, Export, Import, Bell, Power,
 }
 
 /// <summary>Íconos de línea (port de LineIcons de la versión 1 a geometría Avalonia).</summary>
@@ -254,6 +254,20 @@ public sealed class LineIcon : Control
                 Line(0.5, 0.02, 0.5, 0.68);
                 if (icon == IconKind.Export) Poly(false, null, 0.27, 0.26, 0.5, 0.02, 0.73, 0.26);
                 else Poly(false, null, 0.27, 0.44, 0.5, 0.68, 0.73, 0.44);
+                break;
+            case IconKind.Bell:
+                Path(c =>
+                {
+                    c.BeginFigure(P(0.05, 0.78), false);
+                    c.CubicBezierTo(P(0.28, 0.6), P(0.1, 0.06), P(0.5, 0.06));
+                    c.CubicBezierTo(P(0.9, 0.06), P(0.72, 0.6), P(0.95, 0.78));
+                    c.EndFigure(true);
+                });
+                Line(0.4, 0.98, 0.6, 0.98);
+                break;
+            case IconKind.Power:
+                Arc(0.5, 0.55, 0.43, 0.43, -55, 290);
+                Line(0.5, 0.02, 0.5, 0.48);
                 break;
             case IconKind.Ruler:
                 Box(0, 0.28, 1, 0.44, 1.5);

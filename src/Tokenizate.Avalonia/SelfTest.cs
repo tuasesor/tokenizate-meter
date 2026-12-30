@@ -5,8 +5,8 @@ internal static partial class SelfTest
 {
     public static int Run()
     {
-        List<string> fails = [.. Pace.SelfTest(), .. ModelUsage.SelfTest(), .. SectionTests(), .. SettingsTests(), .. PaletteTests(), .. CustomTests()];
-        Console.WriteLine(fails.Count == 0 ? "OK: ritmo, uso por modelo, secciones, ajustes, colores, ocultos, imágenes y temas" : "FALLAN:\n- " + string.Join("\n- ", fails));
+        List<string> fails = [.. Pace.SelfTest(), .. ModelUsage.SelfTest(), .. SectionTests(), .. SettingsTests(), .. PaletteTests(), .. CustomTests(), .. AlertTests()];
+        Console.WriteLine(fails.Count == 0 ? "OK: ritmo, uso por modelo, secciones, ajustes, colores, ocultos, imágenes, temas, avisos y arranque" : "FALLAN:\n- " + string.Join("\n- ", fails));
         return fails.Count == 0 ? 0 : 1;
     }
 

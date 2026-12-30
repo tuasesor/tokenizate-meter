@@ -63,6 +63,13 @@ public sealed class AppSettings
     public string Mode { get; set; } = Full;
     public string Theme { get; set; } = Dark;
     public bool Pinned { get; set; }
+    /// <summary>Avisos del sistema al 80, 95 y 100 %.</summary>
+    public bool LimitAlerts { get; set; } = true;
+    /// <summary>Aviso diario si el uso semanal va arriba del ritmo.</summary>
+    public bool PaceAlert { get; set; } = true;
+    /// <summary>Último umbral avisado (0, 80, 95 o 100) y último día de ritmo avisado, para no repetir al reabrir.</summary>
+    public int LastAlert { get; set; }
+    public string? LastPaceAlert { get; set; }
     public bool Visible { get; set; } = true;
     public List<SectionPref> Sections { get; set; } = Ui.Sections.Normalize(null);
     public int? X { get; set; }
@@ -157,6 +164,7 @@ public sealed class AppSettings
         Language = old.Language,
         RemoteHost = old.RemoteHost,
         RemoteName = old.RemoteName,
+        PaceAlert = old.PaceAlert,
         Transparency = old.WidgetTransparency,
     };
 
@@ -177,6 +185,10 @@ public sealed class AppSettings
         Get<string>(nameof(Mode), v => s.Mode = v);
         Get<string>(nameof(Theme), v => s.Theme = v);
         Get<bool>(nameof(Pinned), v => s.Pinned = v);
+        Get<bool>(nameof(LimitAlerts), v => s.LimitAlerts = v);
+        Get<bool>(nameof(PaceAlert), v => s.PaceAlert = v);
+        Get<int>(nameof(LastAlert), v => s.LastAlert = v);
+        Get<string>(nameof(LastPaceAlert), v => s.LastPaceAlert = v);
         Get<bool>(nameof(Visible), v => s.Visible = v);
         Get<List<SectionPref>>(nameof(Sections), v => s.Sections = v);
         Get<int>(nameof(X), v => s.X = v);

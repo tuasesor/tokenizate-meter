@@ -17,11 +17,12 @@ La misma información que la 1.x en un solo widget hecho con [Avalonia](https://
 - **Imágenes por %**: tus imágenes en lugar del emoticón, con los tramos que quieras, y si quieres también en la bandeja.
 - **Temas para compartir**: exporta o importa un archivo `.tokentheme`. Solo lleva apariencia: nunca equipos, proyectos, elementos ocultos ni rutas.
 - Temas oscuro, claro y alto contraste; transparencia del fondo; español e inglés; fijar al frente.
+- **Avisos del sistema** al 80, 95 y 100 %, y uno al día si vas arriba del ritmo. Se apagan en Ajustes → General. Si la 1.x está abierta, avisa ella y la 2 se queda callada.
+- **Iniciar con el sistema** (apagado por defecto): registro de Windows, LaunchAgent en macOS o `~/.config/autostart` en Linux.
 - Se puede usar junto a la 1.x: guarda sus ajustes aparte (`settings-v2.json`) y aprovecha la lectura de la 1.x en lugar de consultar otra vez.
 
 ## Pendiente
 
-- Avisos de límite y de ritmo, e inicio con el sistema (siguen en la 1.x).
 - Probar en macOS y Linux.
 
 ## Sistemas
@@ -30,6 +31,7 @@ La misma información que la 1.x en un solo widget hecho con [Avalonia](https://
 |---|---|---|---|
 | Estado | Probado | Compila, sin probar | Compila, sin probar |
 | Sin fijar | Detrás de las ventanas | Ventana normal | Ventana normal |
+| Avisos | Notificación de Windows | `osascript` | `notify-send` |
 | Sesión de Claude Code | `~/.claude/.credentials.json` | Archivo o llavero (solo lectura; la CLI la renueva) | `~/.claude/.credentials.json` |
 
 ## Compilar

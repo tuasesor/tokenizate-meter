@@ -4,7 +4,7 @@ namespace Tokenizate.Ui;
 
 /// <summary>
 /// Datos de la app, con el mismo comportamiento que la versión 1: uso cada 2 min (más espaciado ante 429)
-/// y proyectos cada 5 min. Los avisos de escritorio (80/95/100 % y ritmo) quedan para otra fase.
+/// y proyectos cada 5 min.
 /// </summary>
 internal sealed class UsageMonitor
 {
@@ -31,6 +31,8 @@ internal sealed class UsageMonitor
     public string? Error { get; private set; }
 
     public event Action? Changed;
+    /// <summary>Llegó una lectura reciente (no una guardada de hace rato): se evalúan los avisos.</summary>
+    public event Action<UsageSnapshot>? Fresh;
 
     public UsageMonitor(AppSettings settings, bool offline)
     {
@@ -102,6 +104,7 @@ internal sealed class UsageMonitor
         _backoff = Interval;
         _timer.Interval = Interval;
         Changed?.Invoke();
+        if (DateTimeOffset.Now - snap.FetchedAt < TimeSpan.FromMinutes(5)) Fresh?.Invoke(snap);
         // Semana nueva (o primera lectura): el resumen por modelo se rehace sin esperar los 5 min.
         // La API varía la hora por fracciones de segundo; solo cuenta un cambio real.
         if (ModelUsage.WeekStart(snap.SevenDay, DateTimeOffset.Now) is { } start

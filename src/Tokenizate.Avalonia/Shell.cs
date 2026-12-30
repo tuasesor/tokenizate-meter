@@ -44,13 +44,25 @@ internal sealed class Shell
             UpdateTray();
             _widget.Rebuild();
         };
+        _monitor.Fresh += MaybeAlert;
         desktop.Exit += (_, _) => { _widget.SaveBounds(); _tray?.Dispose(); };
+        if (App.DataFolder is null) Autostart.RefreshPath();
         _monitor.Start();
 
         // Avalonia no dice si hay bandeja: en Linux (donde puede faltar) el widget siempre arranca visible.
         if (settings.Visible || _tray is null || OperatingSystem.IsLinux()) _widget.Show();
         SyncMenu(); // "Mostrar/Ocultar" según lo que quedó a la vista
     }
+
+    private void MaybeAlert(UsageSnapshot snap)
+    {
+        var alerts = Alerts.Next(snap, _settings, DateTimeOffset.Now, out var changed);
+        if (changed) _settings.Save();
+        if (alerts.Count == 0 || Alerts.Version1Running()) return;
+        foreach (var a in alerts) Notify(a);
+    }
+
+    private bool Notify(Alert a) => Notifier.Show(a, _widget.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
 
     private List<MenuEntry> Menu(bool fromWidget)
     {
@@ -152,7 +164,10 @@ internal sealed class Shell
         {
             _widget.SaveBounds();
             Apply();
-        }, () => (_monitor.Snapshot, _monitor.Projects));
+        }, () => (_monitor.Snapshot, _monitor.Projects))
+        {
+            TestAlert = () => Notify(new("Tokenízate-meter", L.T("alerts.test.body"), false)),
+        };
         if (tab is { } first) _settingsWindow.ShowTab(first);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
