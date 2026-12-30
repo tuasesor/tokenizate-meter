@@ -1,6 +1,6 @@
 # Tokenízate-meter 2 (en desarrollo)
 
-La misma información que la 1.x en un solo widget hecho con [Avalonia](https://avaloniaui.net), para Windows, macOS y Linux. Vive en la rama `v2-avalonia`; la versión estable sigue siendo la 1.3.
+La misma información que la 1.x en un solo widget hecho con [Avalonia](https://avaloniaui.net), para Windows, macOS y Linux. Vive en la rama `v2-avalonia`. En la PC del autor ya sustituye a la 1.3, que queda archivada en `publish/archivo`.
 
 | Completo | Personalizado | Básico |
 |---|---|---|
