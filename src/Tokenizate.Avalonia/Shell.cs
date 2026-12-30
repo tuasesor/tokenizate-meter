@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Styling;
 using Avalonia.Threading;
 
 namespace Tokenizate.Ui;
@@ -17,7 +16,7 @@ internal sealed class Shell
     private readonly TrayIcon? _tray;
     private readonly List<Action> _menuSync = [];
     private SettingsWindow? _settingsWindow;
-    private double? _trayPercent = -1;
+    private string? _trayKey;
 
     public Shell(Application app, IClassicDesktopStyleApplicationLifetime desktop, AppSettings settings, bool offline)
     {
@@ -25,7 +24,7 @@ internal sealed class Shell
         _desktop = desktop;
         _settings = settings;
         L.Lang = L.Normalize(settings.Language);
-        ApplyThemeVariant();
+        ApplyTheme();
         _monitor = new UsageMonitor(settings, offline);
         _widget = new WidgetWindow(settings, _monitor, new WidgetActions(Apply, OpenSettings,
             () => _ = _monitor.RefreshAsync(), () => Menu(fromWidget: true)));
@@ -50,6 +49,7 @@ internal sealed class Shell
 
         // Avalonia no dice si hay bandeja: en Linux (donde puede faltar) el widget siempre arranca visible.
         if (settings.Visible || _tray is null || OperatingSystem.IsLinux()) _widget.Show();
+        SyncMenu(); // "Mostrar/Ocultar" según lo que quedó a la vista
     }
 
     private List<MenuEntry> Menu(bool fromWidget)
@@ -76,7 +76,8 @@ internal sealed class Shell
                 () => Change(s => s.Language = lang), () => L.Lang == lang))
             .ToList()));
         list.Add(new(() => L.T("menu.pin.top"), () => IconKind.PinOff, () => Change(s => s.Pinned = !s.Pinned), () => _settings.Pinned));
-        list.Add(new(() => L.T("menu.settings"), () => IconKind.Gear, OpenSettings));
+        list.Add(new(() => L.T("menu.look"), () => IconKind.Image, () => OpenSettings(1)));
+        list.Add(new(() => L.T("menu.settings"), () => IconKind.Gear, () => OpenSettings()));
         list.Add(MenuEntry.Line);
         list.Add(new(() => L.T("btn.quit"), () => IconKind.Exit, () => _desktop.Shutdown()));
         return list;
@@ -97,16 +98,16 @@ internal sealed class Shell
         // Aplazado: quien pide el cambio suele ser un control que se va a reconstruir.
         Dispatcher.UIThread.Post(() =>
         {
-            ApplyThemeVariant();
+            ApplyTheme();
             _widget.ApplySettings();
-            if (_settingsWindow is { } w && !w.ConsumeSliding()) w.Rebuild();
+            if (_settingsWindow is { } w && !w.ConsumeKeep()) w.Rebuild();
             UpdateTray();
             SyncMenu();
         });
     }
 
-    private void ApplyThemeVariant() =>
-        _app.RequestedThemeVariant = _settings.Theme == AppSettings.Light ? ThemeVariant.Light : ThemeVariant.Dark;
+    private void ApplyTheme() =>
+        Theming.Apply(_app, _settings.ResolvePalette());
 
     private void SetVisible(bool visible)
     {
@@ -127,23 +128,32 @@ internal sealed class Shell
         if (_tray is null) return;
         var m = _settings.Metric;
         var percent = _monitor.Snapshot is { } s ? Metrics.Selected(s, m)?.Percent : null;
-        if (percent != _trayPercent)
+        var image = _settings.TrayImages && percent is { } value ? Levels.For(_settings.LevelImages, value).Image : "";
+        var palette = _settings.ResolvePalette();
+        var key = $"{percent}|{(percent is { } v ? palette.OnChip(v) : default)}|{image}";
+        if (key != _trayKey)
         {
-            _trayPercent = percent;
-            _tray.Icon = TrayImage.Render(percent);
+            _trayKey = key;
+            _tray.Icon = TrayImage.Render(percent, palette, CustomImages.Load(_settings.CustomFolder, image));
         }
         var text = _monitor.Error is { } e && _monitor.Snapshot is null ? "Tokenízate-meter: " + e : _monitor.TrayText(m);
         _tray.ToolTipText = text.Length <= 127 ? text : text[..127]; // límite de Windows
     }
 
-    private void OpenSettings()
+    public void OpenSettings(int? tab = null)
     {
-        if (_settingsWindow is not null) { _settingsWindow.Activate(); return; }
+        if (_settingsWindow is not null)
+        {
+            if (tab is { } t) _settingsWindow.ShowTab(t);
+            _settingsWindow.Activate();
+            return;
+        }
         _settingsWindow = new SettingsWindow(_settings, () =>
         {
             _widget.SaveBounds();
             Apply();
-        });
+        }, () => (_monitor.Snapshot, _monitor.Projects));
+        if (tab is { } first) _settingsWindow.ShowTab(first);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
     }

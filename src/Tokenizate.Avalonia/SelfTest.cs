@@ -1,12 +1,12 @@
 namespace Tokenizate.Ui;
 
 /// <summary>Pruebas sin interfaz: Tokenizate2 --selftest (código de salida 0 = todo bien).</summary>
-internal static class SelfTest
+internal static partial class SelfTest
 {
     public static int Run()
     {
-        List<string> fails = [.. Pace.SelfTest(), .. ModelUsage.SelfTest(), .. SectionTests(), .. SettingsTests(), .. PaletteTests()];
-        Console.WriteLine(fails.Count == 0 ? "OK: ritmo, uso por modelo, secciones, ajustes y colores" : "FALLAN:\n- " + string.Join("\n- ", fails));
+        List<string> fails = [.. Pace.SelfTest(), .. ModelUsage.SelfTest(), .. SectionTests(), .. SettingsTests(), .. PaletteTests(), .. CustomTests()];
+        Console.WriteLine(fails.Count == 0 ? "OK: ritmo, uso por modelo, secciones, ajustes, colores, ocultos, imágenes y temas" : "FALLAN:\n- " + string.Join("\n- ", fails));
         return fails.Count == 0 ? 0 : 1;
     }
 
@@ -49,7 +49,7 @@ internal static class SelfTest
             s.Theme = AppSettings.Light;
             s.FullSize = new WindowSize { Width = 400, Height = 500 };
             s.Colors["Accent"] = "#112233";
-            s.LevelImages.Add(new LevelImage { From = 0, To = 50, ImagePath = "a.png" });
+            s.LevelImages.Add(new LevelImage { From = 0, Image = "img-" + new string('0', 32) + ".png" });
             s.Sections.Reverse();
             s.Save();
             var back = AppSettings.Load(file, () => throw new InvalidOperationException("no debe importar"));

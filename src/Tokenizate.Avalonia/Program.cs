@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
 
@@ -23,7 +26,21 @@ internal static class Program
 
         if (args.Contains("--selftest")) return SelfTest.Run();
 
-        using var mutex = new Mutex(true, MutexName, out bool first);
+        // Desarrollo: --data <carpeta> usa otros ajustes v2 (y otro mutex) sin tocar los del usuario;
+        // con él, --settings <0-3> abre Ajustes en esa pestaña.
+        var mutexName = MutexName;
+        int d = Array.IndexOf(args, "--data");
+        if (d >= 0)
+        {
+            if (d + 1 >= args.Length) { Console.WriteLine("Uso: --data <carpeta>"); return 1; }
+            App.DataFolder = Path.GetFullPath(args[d + 1]);
+            var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(App.DataFolder.ToUpperInvariant()));
+            mutexName += "-" + Convert.ToHexString(hash, 0, 8);
+            int t = Array.IndexOf(args, "--settings");
+            if (t >= 0 && t + 1 < args.Length && int.TryParse(args[t + 1], out var tab)) App.OpenTab = tab;
+        }
+
+        using var mutex = new Mutex(true, mutexName, out bool first);
         if (!first) return 0; // ya hay una instancia corriendo
 
         // --offline: nunca llama a la API ni a SSH, solo muestra la lectura guardada.
@@ -38,14 +55,32 @@ internal static class Program
 internal sealed class App : Application
 {
     public static bool Offline;
+    public static string? DataFolder;
+    public static int? OpenTab;
     private Shell? _shell;
 
-    public override void Initialize() => Styles.Add(new FluentTheme());
+    public override void Initialize()
+    {
+        Styles.Add(new FluentTheme());
+        // Los íconos de los menús son imágenes de 16x16, sin importar los píxeles del bitmap.
+        Styles.Add(new Style(x => x.OfType<MenuItem>().Descendant().OfType<Image>())
+        {
+            Setters =
+            {
+                new Setter(Layoutable.WidthProperty, 16.0),
+                new Setter(Layoutable.HeightProperty, 16.0),
+                new Setter(Image.StretchProperty, Stretch.Uniform),
+            },
+        });
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            _shell = new Shell(this, desktop, AppSettings.LoadUser(), Offline);
+        {
+            _shell = new Shell(this, desktop, AppSettings.LoadUser(DataFolder), Offline);
+            if (OpenTab is { } tab) _shell.OpenSettings(tab);
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }

@@ -9,8 +9,8 @@ internal sealed record MenuEntry(Func<string> Header, Func<IconKind> Kind, Actio
 {
     public static readonly MenuEntry Line = new(() => "-", () => IconKind.Dots, Separator: true);
 
-    // La opción activa cambia su ícono por una palomita: así se ve igual en todos los sistemas.
-    private IconKind CurrentIcon => Checked?.Invoke() == true ? IconKind.Check : Kind();
+    // Cada opción conserva su ícono; la activa además lleva ✓ en el texto (se ve igual en todos los sistemas).
+    private string Text => Checked?.Invoke() == true ? Header() + "  ✓" : Header();
 
     /// <summary>Menú nativo de la bandeja. <paramref name="sync"/> junta lo que hay que repetir al cambiar algo.</summary>
     public static NativeMenu Native(IEnumerable<MenuEntry> entries, List<Action> sync)
@@ -21,15 +21,15 @@ internal sealed record MenuEntry(Func<string> Header, Func<IconKind> Kind, Actio
         foreach (var e in entries)
         {
             if (e.Separator) { menu.Add(new NativeMenuItemSeparator()); continue; }
-            var item = new NativeMenuItem(e.Header());
+            var item = new NativeMenuItem(e.Text);
             if (e.Children is { } kids) item.Menu = Native(kids, sync);
             if (e.Run is { } run) item.Click += (_, _) => run();
             IconKind? shown = null;
             void Update()
             {
-                item.Header = e.Header();
-                if (shown == e.CurrentIcon) return;
-                shown = e.CurrentIcon;
+                item.Header = e.Text;
+                if (shown == e.Kind()) return;
+                shown = e.Kind();
                 item.Icon = LineIcon.ToBitmap(shown.Value, color);
             }
             Update();
@@ -45,7 +45,7 @@ internal sealed record MenuEntry(Func<string> Header, Func<IconKind> Kind, Actio
         foreach (var e in entries)
         {
             if (e.Separator) { list.Add(new Separator()); continue; }
-            var item = new MenuItem { Header = e.Header(), Icon = new LineIcon(e.CurrentIcon, color) };
+            var item = new MenuItem { Header = e.Text, Icon = new LineIcon(e.Kind(), color) };
             if (e.Children is { } kids) item.ItemsSource = Controls(kids, color);
             if (e.Run is { } run) item.Click += (_, _) => run();
             list.Add(item);

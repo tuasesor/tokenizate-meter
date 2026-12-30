@@ -8,7 +8,7 @@ namespace Tokenizate.Ui;
 public enum IconKind
 {
     Gauge, Clock, Calendar, Chip, PinOn, PinOff, Window, Terminal, Bubble, Dots, Refresh, Eye, EyeOff, Exit, Sliders, Code,
-    Gear, Expand, Compact, Theme, Drop, Layers, Globe, Up, Down, Check, Warning, Ruler,
+    Gear, Expand, Compact, Theme, Drop, Layers, Globe, Up, Down, Check, Warning, Ruler, Image, Plus, Close, Export, Import,
 }
 
 /// <summary>Íconos de línea (port de LineIcons de la versión 1 a geometría Avalonia).</summary>
@@ -33,8 +33,12 @@ public sealed class LineIcon : Control
     /// <summary>Ícono como bitmap (para el menú de la bandeja).</summary>
     public static Bitmap ToBitmap(IconKind icon, Color color)
     {
-        var bmp = new RenderTargetBitmap(new PixelSize(32, 32), new Vector(192, 192));
-        using (var g = bmp.CreateDrawingContext()) Draw(g, icon, new Rect(1, 1, 14, 14), color, 1.5);
+        // El menú de la bandeja en Windows dibuja el bitmap por sus píxeles: se genera grande y el estilo de la app
+        // lo lleva a 16x16 (nítido al 100, 150 y 200 %). El menú nativo de macOS y Linux respeta los 192 dpi.
+        bool windows = OperatingSystem.IsWindows();
+        var bmp = new RenderTargetBitmap(new PixelSize(windows ? 64 : 32, windows ? 64 : 32), new Vector(windows ? 96 : 192, windows ? 96 : 192));
+        using (var g = bmp.CreateDrawingContext())
+            Draw(g, icon, windows ? new Rect(4, 4, 56, 56) : new Rect(1, 1, 14, 14), color, windows ? 6 : 1.5);
         return bmp;
     }
 
@@ -230,6 +234,26 @@ public sealed class LineIcon : Control
                 Poly(true, null, 0.5, 0.05, 1, 0.92, 0, 0.92);
                 Line(0.5, 0.38, 0.5, 0.62);
                 Line(0.5, 0.77, 0.5, 0.78);
+                break;
+            case IconKind.Image:
+                Box(0, 0.1, 1, 0.8, 2);
+                Circle(0.3, 0.35, 0.09);
+                Poly(false, null, 0.08, 0.82, 0.42, 0.55, 0.6, 0.7, 0.74, 0.55, 0.94, 0.75);
+                break;
+            case IconKind.Plus:
+                Line(0.5, 0.12, 0.5, 0.88);
+                Line(0.12, 0.5, 0.88, 0.5);
+                break;
+            case IconKind.Close:
+                Line(0.2, 0.2, 0.8, 0.8);
+                Line(0.8, 0.2, 0.2, 0.8);
+                break;
+            case IconKind.Export:
+            case IconKind.Import:
+                Poly(false, null, 0.05, 0.62, 0.05, 0.98, 0.95, 0.98, 0.95, 0.62);
+                Line(0.5, 0.02, 0.5, 0.68);
+                if (icon == IconKind.Export) Poly(false, null, 0.27, 0.26, 0.5, 0.02, 0.73, 0.26);
+                else Poly(false, null, 0.27, 0.44, 0.5, 0.68, 0.73, 0.44);
                 break;
             case IconKind.Ruler:
                 Box(0, 0.28, 1, 0.44, 1.5);

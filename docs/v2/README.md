@@ -2,9 +2,9 @@
 
 La misma información que la 1.x en un solo widget hecho con [Avalonia](https://avaloniaui.net), para Windows, macOS y Linux. Vive en la rama `v2-avalonia`; la versión estable sigue siendo la 1.3.
 
-| Completo | Claro | Básico |
+| Completo | Personalizado | Básico |
 |---|---|---|
-| ![Completo](completo-oscuro.png) | ![Claro](completo-claro.png) | ![Básico](basico-oscuro.png) |
+| ![Completo](completo-oscuro.png) | ![Personalizado](completo-personal.png) | ![Básico](basico-oscuro.png) |
 
 *(Capturas con datos de ejemplo.)*
 
@@ -12,13 +12,15 @@ La misma información que la 1.x en un solo widget hecho con [Avalonia](https://
 
 - **Modo básico** (dígitos, sesión, semana y ritmo) y **modo completo** (además modelos, en qué lo usas y proyectos). Se cambia con el botón del encabezado.
 - **Tamaño libre**: se estira o recorta desde cualquier borde o esquina y recuerda el tamaño de cada modo. Doble clic en la esquina inferior derecha ajusta la altura al contenido.
-- **Áreas a tu gusto**: en Ajustes subes, bajas u ocultas cada una.
+- **Áreas a tu gusto**: en Ajustes → Secciones cambias el orden, y el ojo oculta una sección completa o un dato suelto (la línea de ritmo, un modelo, un proyecto…). También con el ojo al pasar el mouse por el widget o con clic derecho sobre el dato.
+- **Apariencia propia** (Ajustes → Apariencia): imagen de fondo PNG o JPG (rellenar, ajustar o mosaico, con velo para que se lea el texto) y colores de acento, fondo, texto y escala de %.
+- **Imágenes por %**: tus imágenes en lugar del emoticón, con los tramos que quieras, y si quieres también en la bandeja.
+- **Temas para compartir**: exporta o importa un archivo `.tokentheme`. Solo lleva apariencia: nunca equipos, proyectos, elementos ocultos ni rutas.
 - Temas oscuro, claro y alto contraste; transparencia del fondo; español e inglés; fijar al frente.
 - Se puede usar junto a la 1.x: guarda sus ajustes aparte (`settings-v2.json`) y aprovecha la lectura de la 1.x en lugar de consultar otra vez.
 
 ## Pendiente
 
-- Imagen de fondo, colores e imágenes propias según el %.
 - Avisos de límite y de ritmo, e inicio con el sistema (siguen en la 1.x).
 - Probar en macOS y Linux.
 
