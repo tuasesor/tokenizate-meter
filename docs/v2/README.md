@@ -1,6 +1,6 @@
-# Tokenízate-meter 2 (en desarrollo)
+# Tokenízate-meter 2
 
-La misma información que la 1.x en un solo widget hecho con [Avalonia](https://avaloniaui.net), para Windows, macOS y Linux. Vive en la rama `v2-avalonia`. En la PC del autor ya sustituye a la 1.3, que queda archivada en `publish/archivo`.
+La misma información que la 1.x en un solo widget hecho con [Avalonia](https://avaloniaui.net), para Windows, macOS y Linux.
 
 | Completo | Personalizado | Básico |
 |---|---|---|
@@ -23,14 +23,13 @@ La misma información que la 1.x en un solo widget hecho con [Avalonia](https://
 
 ## Pendiente
 
-- Probar en Linux.
 - macOS: queda sin probar y sin paquete por ahora; hace falta una Mac con macOS 14 o más nuevo.
 
 ## Sistemas
 
 | | Windows | macOS | Linux |
 |---|---|---|---|
-| Estado | Probado | Compila, sin probar | Compila, sin probar |
+| Estado | Probado (11) | Compila, sin probar | Probado (Ubuntu 26.04, GNOME) |
 | Sin fijar | Detrás de las ventanas | Ventana normal | Ventana normal |
 | Avisos | Notificación de Windows | `osascript` | `notify-send` |
 | Sesión de Claude Code | `~/.claude/.credentials.json` | Archivo o llavero (solo lectura; la CLI la renueva) | `~/.claude/.credentials.json` |

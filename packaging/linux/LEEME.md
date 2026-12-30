@@ -2,7 +2,7 @@
 
 Para Ubuntu de 64 bits (Intel o AMD) con escritorio gráfico. No necesitas instalar .NET ni usar `sudo`.
 
-**Estado:** compila, pero todavía no se ha probado en Linux.
+**Estado:** probado en Ubuntu 26.04 con GNOME.
 
 ## Antes de empezar
 

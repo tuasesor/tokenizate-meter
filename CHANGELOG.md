@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.0.0 — 2026-12-30
+
+- **Nueva interfaz en Avalonia, para Windows y Linux.** El detalle ahora vive en un solo widget, con modo básico y completo. macOS compila, pero queda sin probar y sin descarga.
+- **Tamaño libre** y **orden de las áreas** a tu gusto; el ojo oculta secciones completas o datos sueltos.
+- **Apariencia propia**: imagen de fondo, colores, imágenes por % y temas para exportar e importar.
+- Avisos también al 100 %, con casillas para apagarlos y un botón de prueba.
+- Iniciar con el sistema, ahora apagado por defecto.
+- Ícono propio para el ejecutable.
+- Paquete para Linux con instalador y desinstalador, sin `sudo`.
+- Guarda sus ajustes aparte (`settings-v2.json`) y la primera vez toma idioma, qué medir y equipo remoto de la 1.x.
+
 ## 1.3.0 — 2026-12-29
 
 - **Uso por modelo** en el popup: sección "Por modelo · esta semana (Claude Code)" con la proporción y los tokens de cada modelo (Opus, Sonnet, Haiku…) desde el inicio de tu semana de uso, sumando este equipo y el remoto. Máximo 4 modelos + "Otros".
