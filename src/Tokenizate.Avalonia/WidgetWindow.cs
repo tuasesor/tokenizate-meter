@@ -44,7 +44,7 @@ internal sealed class WidgetWindow : Window
         Height = 340;
         WindowStartupLocation = WindowStartupLocation.Manual;
         ShowActivated = false;
-        Icon = TrayImage.Render(null);
+        Icon = TrayImage.App();
 
         _view = new WidgetView(settings, monitor, actions);
         Content = BuildFrame();

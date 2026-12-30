@@ -8,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Tokenizate2</AssemblyName>
     <RootNamespace>Tokenizate.Ui</RootNamespace>
+    <ApplicationIcon>Assets\tokenizate.ico</ApplicationIcon>
     <AssemblyTitle>Tokenízate-meter</AssemblyTitle>
     <Product>Tokenízate-meter</Product>
     <Company>Del-Angel Tecnologías Informáticas</Company>
@@ -30,6 +31,7 @@
   <ItemGroup>
     <!-- Los mismos Fluent Emoji (MIT) de la versión 1 -->
     <EmbeddedResource Include="..\Tokenizate\Emoji\*.png" LogicalName="Tokenizate.Emoji.%(Filename).png" />
+    <EmbeddedResource Include="Assets\tokenizate.ico" LogicalName="Tokenizate.ico" />
   </ItemGroup>
 
   <ItemGroup>

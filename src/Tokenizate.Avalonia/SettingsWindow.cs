@@ -41,7 +41,7 @@ internal sealed class SettingsWindow : Window
         MinWidth = 420;
         MinHeight = 420;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Icon = TrayImage.Render(null);
+        Icon = TrayImage.App();
         Rebuild();
     }
 

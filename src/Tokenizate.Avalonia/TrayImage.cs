@@ -8,6 +8,13 @@ namespace Tokenizate.Ui;
 /// <summary>Ícono de la bandeja: fondo oscuro con 2 dígitos de 7 segmentos, o la imagen del tramo actual.</summary>
 internal static class TrayImage
 {
+    /// <summary>Ícono de la app, para las ventanas.</summary>
+    public static WindowIcon App()
+    {
+        using var s = typeof(TrayImage).Assembly.GetManifestResourceStream("Tokenizate.ico")!;
+        return new WindowIcon(s);
+    }
+
     public static WindowIcon Render(double? percent, Palette? palette = null, Bitmap? image = null)
     {
         if (image is not null)
