@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tokenízate-meter
+Comment=Uso de tu suscripción de Claude
+Exec="@CARPETA@/Tokenizate2"
+Icon=@CARPETA@/tokenizate-meter.png
+Terminal=false
+Categories=Utility;

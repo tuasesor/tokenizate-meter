@@ -23,7 +23,8 @@ La misma información que la 1.x en un solo widget hecho con [Avalonia](https://
 
 ## Pendiente
 
-- Probar en macOS y Linux.
+- Probar en Linux.
+- macOS: queda sin probar y sin paquete por ahora; hace falta una Mac con macOS 14 o más nuevo.
 
 ## Sistemas
 
@@ -41,5 +42,7 @@ dotnet publish src\Tokenizate.Avalonia -c Release -r win-x64 -o publish\v2
 ```
 
 En lugar de `win-x64`: `osx-arm64` (Mac con chip M), `osx-x64` (Mac Intel) o `linux-x64`.
+
+Para Linux, `sh scripts/empaquetar-linux.sh` arma en `publish/linux` el `.tar.gz` con ícono, acceso, instalador y LEEME.
 
 `Tokenizate2 --offline` abre sin consultar nada; `--selftest` corre las pruebas; `--preview docs\v2 --demo` regenera las capturas.
