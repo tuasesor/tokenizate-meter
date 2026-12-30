@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.3.0 — 2026-12-29
+
+- **Uso por modelo** en el popup: sección "Por modelo · esta semana (Claude Code)" con la proporción y los tokens de cada modelo (Opus, Sonnet, Haiku…) desde el inicio de tu semana de uso, sumando este equipo y el remoto. Máximo 4 modelos + "Otros".
+- Incluye los tokens de los subagentes, que suelen usar otro modelo. Las cifras por proyecto no cambian.
+- `--selftest` prueba también los nombres y la agrupación por modelo.
+
 ## 1.2.0 — 2026-12-28
 
 - **Ritmo semanal**: compara tu uso semanal con el promedio diario (100 % ÷ 7 por día, con los días cortando a la hora del reinicio). Sección en el popup, rayita del tope de hoy en la barra semanal (popup y widget), línea en el widget y estado en el tooltip.

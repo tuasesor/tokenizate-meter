@@ -5,7 +5,7 @@
 Your Claude subscription usage, right in the Windows taskbar.
 
 - **Tray icon** showing the % used in alarm-clock digits that turn from green to orange to red.
-- **Popup** (click the icon) with the details: 5-hour session, weekly limit, when each one resets, what you use it for, usage by project and a mood emoji.
+- **Popup** (click the icon) with the details: 5-hour session, weekly limit, when each one resets, what you use it for, usage by project and by model, and a mood emoji.
 - **Desktop widget**, semi-transparent, living behind your windows like part of the wallpaper, or pinned on top with the 📌 pin.
 - **Weekly pace**: tells you whether you are within the daily average (100 % ÷ 7 days) or above it.
 - **Windows notifications** at 80 %, 95 % and when you hit the limit, plus one a day if you are over pace.
@@ -50,7 +50,11 @@ No .NET install needed: the `.exe` includes it. Windows SmartScreen may say "Win
 
 ### Weekly pace
 
-Will your weekly quota last all 7 days? It is split evenly: **100 % ÷ 7 ≈ 14.3 % per day**. The week starts 7 days before its reset, and **days roll over at the reset time** (e.g. 6:00 AM), not at midnight. **Day N** = full days since the start + 1 (1–7); **allowed so far** = N × 14.3 %. You are **on track** (green) at or below that, **slightly over** (orange) up to 5 points above, and **over pace** (red) beyond. Example: if the week started Saturday 6:00 AM, Monday 10:00 AM is day 3 with 42.9 % allowed: 35 % is on track, 43 % is over. The popup shows it under the weekly bar, and both popup and widget draw a thin white mark on the weekly bar at today's allowance. Turn the daily alert off in the tray menu ("Alert me if I'm over pace"). Formula tests: `Tokenizate.exe --selftest`.
+Will your weekly quota last all 7 days? It is split evenly: **100 % ÷ 7 ≈ 14.3 % per day**. The week starts 7 days before its reset, and **days roll over at the reset time** (e.g. 6:00 AM), not at midnight. **Day N** = full days since the start + 1 (1–7); **allowed so far** = N × 14.3 %. You are **on track** (green) at or below that, **slightly over** (orange) up to 5 points above, and **over pace** (red) beyond. Example: if the week started Saturday 6:00 AM, Monday 10:00 AM is day 3 with 42.9 % allowed: 35 % is on track, 43 % is over. The popup shows it under the weekly bar, and both popup and widget draw a thin white mark on the weekly bar at today's allowance. Turn the daily alert off in the tray menu ("Alert me if I'm over pace"). Pace and by-model tests: `Tokenizate.exe --selftest`.
+
+### By model
+
+The popup shows how your **Claude Code** tokens were split between models (Opus, Sonnet, Haiku…) since your usage week started (weekly reset − 7 days), largest first, up to 4 models + "Other". It counts input + output + cache writes (not cache reads), includes **subagents**, and adds the remote computer if you set one up. By-project figures only count the main conversation, so the two sections may not add up to the same total. It is a share of tokens, **not a % of your quota**: Anthropic doesn't publish how much each model weighs on the limit.
 
 ### Usage by project (optional, another computer over SSH)
 

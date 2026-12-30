@@ -23,13 +23,18 @@ internal static class Preview
                 now.AddMinutes(-1));
             projects = new ProjectReport(
                 [new("mi-app-web", "Ubuntu", 1_240_000, 5_800_000), new("api-clientes", "Windows", 486_000, 2_100_000), new("scripts", "Windows", 52_000, 300_000)],
-                null, now);
+                null, now, ModelUsage.Rows(new Dictionary<string, long>
+                {
+                    ["claude-opus-5-5"] = 5_100_000, ["claude-sonnet-5-5"] = 2_300_000, ["claude-haiku-5-5"] = 640_000,
+                    ["claude-opus-5"] = 120_000, ["claude-sonnet-5"] = 40_000,
+                }));
         }
         else
         {
             snap = UsageClient.LoadCached();
             var cfg = Settings.Load();
-            projects = ProjectUsage.CollectAsync(cfg.RemoteHost, cfg.RemoteName).GetAwaiter().GetResult();
+            projects = ProjectUsage.CollectAsync(cfg.RemoteHost, cfg.RemoteName,
+                ModelUsage.WeekStart(snap?.SevenDay, DateTimeOffset.Now)).GetAwaiter().GetResult();
         }
 
         SavePopup(snap, projects, Path.Combine(dir, "popup.png"));

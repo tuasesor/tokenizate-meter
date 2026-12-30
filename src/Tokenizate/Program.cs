@@ -14,11 +14,11 @@ internal static class Program
             return;
         }
 
-        // Pruebas de la fórmula del ritmo semanal: Tokenizate.exe --selftest (código de salida 0 = todo bien).
+        // Pruebas del ritmo semanal y del uso por modelo: Tokenizate.exe --selftest (código de salida 0 = todo bien).
         if (args.Length >= 1 && args[0] == "--selftest")
         {
-            var fails = Pace.SelfTest();
-            Console.WriteLine(fails.Count == 0 ? "OK: ritmo semanal" : "FALLAN:\n- " + string.Join("\n- ", fails));
+            List<string> fails = [.. Pace.SelfTest(), .. ModelUsage.SelfTest()];
+            Console.WriteLine(fails.Count == 0 ? "OK: ritmo semanal y uso por modelo" : "FALLAN:\n- " + string.Join("\n- ", fails));
             Environment.Exit(fails.Count == 0 ? 0 : 1);
         }
 
@@ -50,6 +50,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _timer = new();
     private readonly System.Windows.Forms.Timer _projTimer = new() { Interval = 5 * 60_000 };
     private bool _projBusy;
+    private DateTimeOffset? _modelsSince; // semana con la que se calculó el último resumen por modelo
     private Icon? _currentIcon;
     private int _lastAlert; // 0, 80, 95 o 100: último umbral avisado en la sesión actual
     private string? _lastPaceAlert; // semana y día del último aviso de ritmo (uno por día)
@@ -140,6 +141,11 @@ internal sealed class TrayApp : ApplicationContext
             StatusLog.Write("ok");
             _backoff = Interval;
             _timer.Interval = (int)Interval.TotalMilliseconds;
+            // Semana nueva (o primera lectura): el resumen por modelo se rehace sin esperar los 5 min.
+            // La API varía la hora por fracciones de segundo; solo cuenta un cambio real.
+            if (ModelUsage.WeekStart(snap.SevenDay, DateTimeOffset.Now) is { } start
+                && (_modelsSince is not { } prev || (start - prev).Duration() > TimeSpan.FromMinutes(5)))
+                _ = RefreshProjectsAsync();
         }
         catch (RateLimitedException rl)
         {
@@ -250,7 +256,9 @@ internal sealed class TrayApp : ApplicationContext
         _projBusy = true;
         try
         {
-            var report = await ProjectUsage.CollectAsync(_settings.RemoteHost, _settings.RemoteName);
+            var since = ModelUsage.WeekStart(_last?.SevenDay, DateTimeOffset.Now);
+            var report = await ProjectUsage.CollectAsync(_settings.RemoteHost, _settings.RemoteName, since);
+            _modelsSince = since;
             _popup.SetProjects(report);
             _widget.SetProjects(report);
         }

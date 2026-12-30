@@ -5,7 +5,7 @@
 Medidor del uso de tu suscripción de Claude en la bandeja de Windows.
 
 - **Ícono en la bandeja** con el % usado en dígitos tipo reloj despertador que cambian de verde a naranja y a rojo.
-- **Popup** (clic en el ícono) con el detalle: sesión de 5 h, semanal, en qué lo usas, uso por proyecto y un emoticón de ánimo.
+- **Popup** (clic en el ícono) con el detalle: sesión de 5 h, semanal, en qué lo usas, uso por proyecto, por modelo y un emoticón de ánimo.
 - **Widget de escritorio** semitransparente que vive detrás de tus ventanas, como parte del fondo de pantalla, o fijado al frente con la 📌 chincheta.
 - **En español o inglés**, se cambia desde el menú del ícono.
 - **Ritmo semanal**: te dice si vas dentro del promedio diario (100 % ÷ 7 días) o arriba de él.
@@ -84,6 +84,14 @@ Arriba a la derecha del popup, según el % que estés midiendo: 😴 0–9 · �
 
 Reparto de tu uso semanal entre Claude Code, Chats, Cowork y otros, tal como lo reporta Anthropic.
 
+### Por modelo
+
+Qué proporción de tus tokens de **Claude Code** se fue en cada modelo (Opus, Sonnet, Haiku…) desde el inicio de tu semana de uso (reinicio semanal − 7 días), de mayor a menor, con un máximo de 4 modelos + "Otros". Solo aparece en el popup.
+
+- Cuenta entrada + salida + escritura de caché, sin lecturas de caché, e incluye a los **subagentes**. Las cifras por proyecto solo cuentan la conversación principal, así que las dos secciones no tienen por qué sumar lo mismo.
+- Si configuraste un equipo remoto, suma los dos.
+- Es una proporción de tokens, **no un % de tu cuota**: Anthropic no publica cuánto pesa cada modelo en el límite.
+
 ## Uso por proyecto (opcional, otro equipo por SSH)
 
 El popup y el widget muestran los tokens de hoy por proyecto de Claude Code (entrada + salida + escritura de caché; no cuenta las lecturas de caché, que son la relectura barata del contexto), leídos de `~/.claude/projects` de este equipo. Para sumar otro equipo (por ejemplo un Ubuntu en tu red de Tailscale):
@@ -137,7 +145,7 @@ Para regenerar las capturas de este README sin consultar la API:
 Tokenizate.exe --preview docs --demo
 ```
 
-Pruebas de la fórmula del ritmo: `Tokenizate.exe --selftest` (código de salida 0 = todo bien).
+Pruebas del ritmo semanal y del uso por modelo: `Tokenizate.exe --selftest` (código de salida 0 = todo bien).
 
 Si la lectura se ve vieja, `%APPDATA%\Tokenizate\status.log` dice qué respondió Anthropic en cada consulta (ok, 429 o el error; nunca tokens).
 

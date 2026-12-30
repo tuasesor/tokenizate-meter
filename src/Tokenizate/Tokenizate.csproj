@@ -8,9 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Tokenizate</AssemblyName>
     <RootNamespace>Tokenizate</RootNamespace>
-    <Product>TokenÃ­zate-meter</Product>
-    <Company>Del-Angel TecnologÃ­as InformÃ¡ticas</Company>
-    <Version>1.2.0</Version>
+    <Product>Tokenízate-meter</Product>
+    <Company>Del-Angel Tecnologías Informáticas</Company>
+    <Version>1.3.0</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- PublicaciÃ³n como un solo .exe -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

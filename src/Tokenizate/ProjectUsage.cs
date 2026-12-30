@@ -7,7 +7,9 @@ namespace Tokenizate;
 public sealed record ProjectRow(string Name, string Machine, long Today, long Week);
 
 /// <param name="RemoteProblem">Nombre del equipo remoto que no respondió (null si todo bien).</param>
-public sealed record ProjectReport(IReadOnlyList<ProjectRow> Rows, string? RemoteProblem, DateTimeOffset At);
+/// <param name="Models">Tokens por modelo desde el inicio de la semana de uso (null si no se sabe cuándo empezó).</param>
+public sealed record ProjectReport(IReadOnlyList<ProjectRow> Rows, string? RemoteProblem, DateTimeOffset At,
+    IReadOnlyList<ModelRow>? Models = null);
 
 /// <summary>
 /// Uso por proyecto: lee los .jsonl de Claude Code de este equipo y, si hay un equipo remoto configurado,
@@ -22,26 +24,31 @@ public static class ProjectUsage
     /// <summary>Último error del equipo remoto (para diagnóstico; no contiene secretos).</summary>
     public static string? LastRemoteError { get; private set; }
 
-    public static async Task<ProjectReport> CollectAsync(string? remoteHost, string remoteName)
+    /// <param name="modelsSince">Inicio de la semana de uso, para sumar por modelo; null = sin resumen por modelo.</param>
+    public static async Task<ProjectReport> CollectAsync(string? remoteHost, string remoteName, DateTimeOffset? modelsSince)
     {
         var rows = new List<ProjectRow>();
-        try { rows.AddRange(await Task.Run(ScanLocal).ConfigureAwait(false)); }
+        var models = new Dictionary<string, long>(); // id del modelo → tokens, de todos los equipos
+        try { rows.AddRange(await Task.Run(() => ScanLocal(models, modelsSince)).ConfigureAwait(false)); }
         catch (Exception) { /* sin datos locales */ }
 
         string? problem = null;
         if (!string.IsNullOrWhiteSpace(remoteHost))
         {
-            try { rows.AddRange(await FetchRemoteAsync(remoteHost.Trim(), remoteName).ConfigureAwait(false)); }
+            try { rows.AddRange(await FetchRemoteAsync(remoteHost.Trim(), remoteName, models, modelsSince).ConfigureAwait(false)); }
             catch (Exception ex) { problem = remoteName; LastRemoteError = ex.GetType().Name + ": " + ex.Message; }
         }
 
         rows.Sort((a, b) => b.Today != a.Today ? b.Today.CompareTo(a.Today) : b.Week.CompareTo(a.Week));
-        return new ProjectReport(rows, problem, DateTimeOffset.Now);
+        return new ProjectReport(rows, problem, DateTimeOffset.Now, modelsSince is null ? null : ModelUsage.Rows(models));
     }
+
+    private static void AddTokens(Dictionary<string, long> models, string model, long tokens) =>
+        models[model] = models.GetValueOrDefault(model) + tokens;
 
     // ---------- Este equipo (misma lógica que el script de Python) ----------
 
-    private static List<ProjectRow> ScanLocal()
+    private static List<ProjectRow> ScanLocal(Dictionary<string, long> models, DateTimeOffset? modelsSince)
     {
         var root = Path.Combine(Path.GetDirectoryName(UsageClient.CredentialsPath)!, "projects");
         var result = new List<ProjectRow>();
@@ -57,41 +64,62 @@ public static class ProjectUsage
             string name = Path.GetFileName(dir), path = "";
             long t = 0, w = 0;
             foreach (var file in Directory.EnumerateFiles(dir, "*.jsonl"))
-            {
-                if (File.GetLastWriteTime(file) < cutoff) continue;
-                using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var sr = new StreamReader(fs);
-                while (sr.ReadLine() is { } line)
+                foreach (var r in ReadResponses(file, cutoff, seen))
                 {
-                    if (!line.Contains("\"usage\"")) continue;
-                    try
+                    if (r.When >= modelsSince) AddTokens(models, r.Model, r.Tokens);
+                    var d = r.When.ToLocalTime().Date;
+                    if (d < weekStart) continue;
+                    if (r.Cwd is { Length: > 0 } cwd && (path.Length == 0 || cwd.Length < path.Length))
                     {
-                        using var doc = JsonDocument.Parse(line);
-                        var o = doc.RootElement;
-                        if (!o.TryGetProperty("message", out var m) || m.ValueKind != JsonValueKind.Object
-                            || !m.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object) continue;
-                        var key = Str(m, "id") ?? Str(o, "requestId");
-                        if (key is not null && !seen.Add(key)) continue;
-                        if (Str(o, "timestamp") is not { } ts || !DateTimeOffset.TryParse(ts, out var when)) continue;
-                        var d = when.ToLocalTime().Date;
-                        if (d < weekStart) continue;
-                        if (Str(o, "cwd") is { Length: > 0 } cwd && (path.Length == 0 || cwd.Length < path.Length))
-                        {
-                            path = cwd;
-                            name = Path.GetFileName(cwd.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : cwd;
-                        }
-                        long sum = 0;
-                        foreach (var f in Fields)
-                            if (u.TryGetProperty(f, out var v) && v.ValueKind == JsonValueKind.Number) sum += v.GetInt64();
-                        w += sum;
-                        if (d == today) t += sum;
+                        path = cwd;
+                        name = Path.GetFileName(cwd.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : cwd;
                     }
-                    catch (JsonException) { }
+                    w += r.Tokens;
+                    if (d == today) t += r.Tokens;
                 }
-            }
             if (w > 0) result.Add(new ProjectRow(name, "Windows", t, w));
         }
+
+        // Los subagentes escriben en subcarpetas (<proyecto>/<sesión>/subagents/) y suelen usar otro modelo:
+        // cuentan en el resumen por modelo; las cifras por proyecto siguen siendo las de la conversación principal.
+        if (modelsSince is not null)
+            foreach (var dir in Directory.EnumerateDirectories(root))
+                foreach (var session in Directory.EnumerateDirectories(dir))
+                    foreach (var file in Directory.EnumerateFiles(session, "*.jsonl", SearchOption.AllDirectories))
+                        foreach (var r in ReadResponses(file, cutoff, seen))
+                            if (r.When >= modelsSince) AddTokens(models, r.Model, r.Tokens);
         return result;
+    }
+
+    private readonly record struct Response(DateTimeOffset When, string Model, string? Cwd, long Tokens);
+
+    /// <summary>Respuestas de un .jsonl con su uso, sin repetir las que ya están en <paramref name="seen"/>.</summary>
+    private static IEnumerable<Response> ReadResponses(string file, DateTime cutoff, HashSet<string> seen)
+    {
+        if (File.GetLastWriteTime(file) < cutoff) yield break;
+        using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var sr = new StreamReader(fs);
+        while (sr.ReadLine() is { } line)
+            if (line.Contains("\"usage\"") && ParseResponse(line, seen) is { } r) yield return r;
+    }
+
+    private static Response? ParseResponse(string line, HashSet<string> seen)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            var o = doc.RootElement;
+            if (!o.TryGetProperty("message", out var m) || m.ValueKind != JsonValueKind.Object
+                || !m.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object) return null;
+            var key = Str(m, "id") ?? Str(o, "requestId");
+            if (key is not null && !seen.Add(key)) return null;
+            if (Str(o, "timestamp") is not { } ts || !DateTimeOffset.TryParse(ts, out var when)) return null;
+            long sum = 0;
+            foreach (var f in Fields)
+                if (u.TryGetProperty(f, out var v) && v.ValueKind == JsonValueKind.Number) sum += v.GetInt64();
+            return new Response(when, Str(m, "model") ?? "?", Str(o, "cwd"), sum);
+        }
+        catch (JsonException) { return null; }
     }
 
     private static string? Str(JsonElement e, string p) =>
@@ -99,13 +127,14 @@ public static class ProjectUsage
 
     // ---------- Equipo remoto por SSH ----------
 
-    private static async Task<List<ProjectRow>> FetchRemoteAsync(string host, string machine)
+    private static async Task<List<ProjectRow>> FetchRemoteAsync(string host, string machine,
+        Dictionary<string, long> models, DateTimeOffset? modelsSince)
     {
         string script;
         using (var s = typeof(ProjectUsage).Assembly.GetManifestResourceStream("Tokenizate.summary.py")!)
         using (var r = new StreamReader(s)) script = await r.ReadToEndAsync().ConfigureAwait(false);
 
-        var psi = new ProcessStartInfo(FindSsh(), $"-o BatchMode=yes -o ConnectTimeout=8 {host} python3 -")
+        var psi = new ProcessStartInfo(FindSsh(), $"-o BatchMode=yes -o ConnectTimeout=8 {host} python3 - {modelsSince?.ToUnixTimeSeconds()}")
         {
             CreateNoWindow = true,
             UseShellExecute = false,
@@ -136,6 +165,9 @@ public static class ProjectUsage
             var name = Str(pr, "name") ?? "?";
             rows.Add(new ProjectRow(name, machine, Total(pr, "today"), Total(pr, "week")));
         }
+        if (modelsSince is not null && doc.RootElement.TryGetProperty("models_since", out var ms) && ms.ValueKind == JsonValueKind.Object)
+            foreach (var model in ms.EnumerateObject())
+                AddTokens(models, model.Name, Total(ms, model.Name));
         return rows;
     }
 

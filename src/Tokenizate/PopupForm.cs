@@ -229,7 +229,7 @@ public sealed class PopupForm : Form
               + (_snap.Breakdown.Count > 0 ? 30 + _snap.Breakdown.Count * 26 : 0)
               + (Pace.For(_snap.SevenDay, DateTimeOffset.Now) is null ? 0 : PaceHeight);
         UpdateMood();
-        Height = 166 + body + ProjectsHeight() + (_error is null ? 0 : 40) + SettingsHeight + 60 + FooterHeight;
+        Height = 166 + body + ProjectsHeight() + ModelsHeight() + (_error is null ? 0 : 40) + SettingsHeight + 60 + FooterHeight;
         PlaceWindow();
         Invalidate();
     }
@@ -237,7 +237,7 @@ public sealed class PopupForm : Form
     private void PlaceWindow()
     {
         var wa = Screen.PrimaryScreen!.WorkingArea;
-        Location = new Point(wa.Right - Width - 12, wa.Bottom - Height - 12);
+        Location = new Point(wa.Right - Width - 12, Math.Max(wa.Top, wa.Bottom - Height - 12)); // si no cabe, que se vea desde arriba
         _quit.Location = new Point(Width - 20 - _quit.Width, ButtonsTop);
         _refresh.Location = new Point(_quit.Left - 8 - _refresh.Width, ButtonsTop);
         _widget.Location = new Point(_refresh.Left - 8 - _widget.Width, ButtonsTop);
@@ -269,6 +269,8 @@ public sealed class PopupForm : Form
         if (_projects is not { } pr) return 0;
         return 30 + Math.Max(1, TopProjects(pr).Count) * 24 + (pr.RemoteProblem is null ? 0 : 20);
     }
+
+    private int ModelsHeight() => _projects?.Models is { Count: > 0 } m ? 30 + m.Count * 26 + 20 : 0;
 
     /// <summary>Emoticón de ánimo según el % del límite que se está midiendo.</summary>
     private void UpdateMood()
@@ -421,6 +423,17 @@ public sealed class PopupForm : Form
             }
         }
 
+        if (_projects?.Models is { Count: > 0 } models)
+        {
+            y += 6;
+            TextRenderer.DrawText(g, L.T("models"), small, new Point(20, y), Accent);
+            y += 24;
+            foreach (var row in models) { DrawModel(g, row, y); y += 26; }
+            using var note = new Font("Segoe UI", 8f);
+            TextRenderer.DrawText(g, L.T("models.note"), note, new Point(20, y), Muted);
+            y += 20;
+        }
+
         // Separador de la sección de ajustes
         using (var sep = new Pen(Color.FromArgb(55, 255, 255, 255)))
             g.DrawLine(sep, 20, ButtonsTop - SettingsHeight - 2, Width - 20, ButtonsTop - SettingsHeight - 2);
@@ -476,10 +489,27 @@ public sealed class PopupForm : Form
         LineIcons.ForShare(row.Key)(g, new RectangleF(20, y + 3, 14, 12), Muted, 1.5f);
         TextRenderer.DrawText(g, L.ShareName(row), f, new Point(40, y), Text1);
         TextRenderer.DrawText(g, $"{(int)Math.Round(row.Percent)} %", f, new Rectangle(0, y, Width - 20, 18), Muted, TextFormatFlags.Right);
-        var track = new RectangleF(130, y + 7, Width - 130 - 64, 5);
+        DrawShareBar(g, new RectangleF(130, y + 7, Width - 130 - 64, 5), row.Percent);
+    }
+
+    /// <summary>Fila de "Por modelo": nombre, barrita, % del total y tokens.</summary>
+    private void DrawModel(Graphics g, ModelRow row, int y)
+    {
+        using var f = new Font("Segoe UI", 9f);
+        LineIcons.Chip(g, new RectangleF(20, y + 2, 14, 14), Muted, 1.5f);
+        TextRenderer.DrawText(g, row.Name.Length == 0 ? L.T("share.other") : row.Name, f, new Rectangle(40, y, 96, 18), Text1,
+            TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+        DrawShareBar(g, new RectangleF(140, y + 7, Width - 140 - 128, 5), row.Percent);
+        var pct = row.Percent < 1 ? "< 1 %" : $"{(int)Math.Round(row.Percent)} %";
+        TextRenderer.DrawText(g, pct, f, new Rectangle(Width - 124, y, 48, 18), Text1, TextFormatFlags.Right);
+        TextRenderer.DrawText(g, ProjectUsage.Format(row.Tokens), f, new Rectangle(Width - 80, y, 60, 18), Muted, TextFormatFlags.Right);
+    }
+
+    private static void DrawShareBar(Graphics g, RectangleF track, double percent)
+    {
         using (var p = TrayIconRenderer.RoundRect(track, 2.5f)) using (var b = new SolidBrush(Track)) g.FillPath(b, p);
-        if (row.Percent <= 0) return;
-        var filled = track with { Width = Math.Max(5, track.Width * (float)(row.Percent / 100)) };
+        if (percent <= 0) return;
+        var filled = track with { Width = Math.Max(5, track.Width * (float)(percent / 100)) };
         using (var p = TrayIconRenderer.RoundRect(filled, 2.5f)) using (var b = new SolidBrush(Accent)) g.FillPath(b, p);
     }
 

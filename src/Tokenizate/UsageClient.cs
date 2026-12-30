@@ -45,7 +45,7 @@ public sealed class UsageClient : IDisposable
         var req = new HttpRequestMessage(HttpMethod.Get, Endpoint);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-        req.Headers.UserAgent.ParseAdd("tokenizate-meter/1.2");
+        req.Headers.UserAgent.ParseAdd("tokenizate-meter/1.3");
         return _http.SendAsync(req, ct);
     }
 

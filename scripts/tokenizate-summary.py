@@ -7,8 +7,11 @@ final de su "cwd" más corto, que es donde se abrió Claude Code) y por modelo, 
 message.usage para "hoy" y "últimos 7 días" (hora local). Deduplica por message.id / requestId,
 porque Claude Code escribe varias líneas por respuesta con el mismo uso.
 
+Con un argumento (inicio de la semana de uso, en segundos Unix) agrega "models_since": tokens por modelo
+desde ese momento, incluidos los subagentes (<proyecto>/<sesión>/subagents/*.jsonl).
+
 Imprime un JSON compacto. Nunca imprime texto de las conversaciones.
-Uso: python3 tokenizate-summary.py   (o por SSH: ssh host python3 - < tokenizate-summary.py)
+Uso: python3 tokenizate-summary.py [inicio]   (o por SSH: ssh host python3 - [inicio] < tokenizate-summary.py)
 """
 import glob
 import json
@@ -38,12 +41,19 @@ def main():
     today = now.date()
     week_start = today - timedelta(days=6)
     cutoff = time.time() - 8 * 86400
+    since = float(sys.argv[1]) if len(sys.argv) > 1 else None
 
     projects = {}
     models = {}
+    models_since = {}
     seen = set()
 
-    for path in glob.glob(os.path.join(root, "*", "*.jsonl")):
+    paths = [(p, False) for p in glob.glob(os.path.join(root, "*", "*.jsonl"))]
+    if since is not None:
+        # Los subagentes solo cuentan en models_since; van al final para no alterar las cifras por proyecto.
+        paths += [(p, True) for p in glob.glob(os.path.join(root, "*", "*", "**", "*.jsonl"), recursive=True)]
+
+    for path, subagent in paths:
         try:
             if os.path.getmtime(path) < cutoff:
                 continue
@@ -68,10 +78,13 @@ def main():
                     seen.add(key)
                 ts = o.get("timestamp")
                 try:
-                    d = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().date()
+                    when = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone()
                 except (AttributeError, ValueError):
                     continue
-                if d < week_start:
+                if since is not None and when.timestamp() >= since:
+                    add(models_since.setdefault(m.get("model") or "?", empty()), m["usage"])
+                d = when.date()
+                if subagent or d < week_start:
                     continue
                 folder = os.path.basename(os.path.dirname(path))
                 p = projects.setdefault(folder, {"name": folder, "path": "", "today": empty(), "week": empty()})
@@ -91,6 +104,8 @@ def main():
         "projects": sorted(projects.values(), key=lambda x: -sum(x["week"].values())),
         "models": models,
     }
+    if since is not None:
+        out["models_since"] = models_since
     json.dump(out, sys.stdout, separators=(",", ":"))
 
 
