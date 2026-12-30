@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Versión 2: la misma lógica (Tokenizate.Core) con interfaz Avalonia. Windows, macOS y Linux. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Tokenizate2</AssemblyName>
+    <RootNamespace>Tokenizate.Ui</RootNamespace>
+    <Product>Tokenízate-meter</Product>
+    <Company>Del-Angel Tecnologías Informáticas</Company>
+    <Version>2.0.0</Version>
+    <DebugType>none</DebugType>
+    <!-- Publicación como un solo ejecutable. Sin compresión y precompilado: abre en ~2 s en lugar de 6. -->
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Los mismos Fluent Emoji (MIT) de la versión 1 -->
+    <EmbeddedResource Include="..\Tokenizate\Emoji\*.png" LogicalName="Tokenizate.Emoji.%(Filename).png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tokenizate.Core\Tokenizate.Core.csproj" />
+  </ItemGroup>
+
+</Project>

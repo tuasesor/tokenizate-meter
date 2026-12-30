@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lógica sin interfaz: consulta de uso, ritmo, proyectos, modelos, textos y ajustes. Windows, macOS y Linux. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Tokenizate</RootNamespace>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Script de solo lectura que se manda por SSH al equipo remoto -->
+    <EmbeddedResource Include="..\..\scripts\tokenizate-summary.py" LogicalName="Tokenizate.summary.py" />
+  </ItemGroup>
+
+</Project>

@@ -31,3 +31,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE
 ```
+
+## Avalonia y dependencias (solo versión 2)
+
+- [Avalonia](https://github.com/AvaloniaUI/Avalonia) (MIT), que incluye [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT) y [HarfBuzzSharp](https://github.com/mono/SkiaSharp) (MIT).
+- Tipografía [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1), en el paquete Avalonia.Fonts.Inter.

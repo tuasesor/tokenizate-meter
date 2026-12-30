@@ -338,7 +338,7 @@ public sealed class WidgetForm : Form
         var s = _snap;
         var sel = s is null ? null : Metrics.Selected(s, metric);
         var other = s is null ? null : Metrics.Other(s, metric);
-        var digitColor = c.White ? Color.White : sel is null ? c.Muted : SevenSegment.ColorFor(sel.Percent);
+        var digitColor = c.White ? Color.White : sel is null ? c.Muted : UsageLevel.ColorFor(sel.Percent);
 
         // Encabezado
         LineIcons.Gauge(g, new RectangleF(Pad, 20, 20, 18), c.Accent, 2.2f);
@@ -377,7 +377,7 @@ public sealed class WidgetForm : Form
         {
             if (s.FiveHour is { } f)
             {
-                var fill = c.White ? Color.White : PopupForm.SeverityColor(f.Severity) ?? SevenSegment.ColorFor(f.Percent);
+                var fill = c.White ? Color.White : PopupForm.SeverityColor(f.Severity) ?? UsageLevel.ColorFor(f.Percent);
                 DrawLimit(g, c, f, fill, y, LineIcons.Clock, label, small, metric == Metrics.Session);
                 y += 60;
             }

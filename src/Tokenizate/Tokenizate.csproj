@@ -24,8 +24,10 @@
   <ItemGroup>
     <!-- Microsoft Fluent Emoji (MIT), si estÃ¡n presentes -->
     <EmbeddedResource Include="Emoji\*.png" LogicalName="Tokenizate.Emoji.%(Filename).png" />
-    <!-- Script de solo lectura que se manda por SSH al equipo remoto -->
-    <EmbeddedResource Include="..\..\scripts\tokenizate-summary.py" LogicalName="Tokenizate.summary.py" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tokenizate.Core\Tokenizate.Core.csproj" />
   </ItemGroup>
 
 </Project>

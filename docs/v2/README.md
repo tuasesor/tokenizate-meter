@@ -1,0 +1,41 @@
+# Tokenízate-meter 2 (en desarrollo)
+
+La misma información que la 1.x en un solo widget hecho con [Avalonia](https://avaloniaui.net), para Windows, macOS y Linux. Vive en la rama `v2-avalonia`; la versión estable sigue siendo la 1.3.
+
+| Completo | Claro | Básico |
+|---|---|---|
+| ![Completo](completo-oscuro.png) | ![Claro](completo-claro.png) | ![Básico](basico-oscuro.png) |
+
+*(Capturas con datos de ejemplo.)*
+
+## Qué hace
+
+- **Modo básico** (dígitos, sesión, semana y ritmo) y **modo completo** (además modelos, en qué lo usas y proyectos). Se cambia con el botón del encabezado.
+- **Tamaño libre**: se estira o recorta desde cualquier borde o esquina y recuerda el tamaño de cada modo. Doble clic en la esquina inferior derecha ajusta la altura al contenido.
+- **Áreas a tu gusto**: en Ajustes subes, bajas u ocultas cada una.
+- Temas oscuro, claro y alto contraste; transparencia del fondo; español e inglés; fijar al frente.
+- Se puede usar junto a la 1.x: guarda sus ajustes aparte (`settings-v2.json`) y aprovecha la lectura de la 1.x en lugar de consultar otra vez.
+
+## Pendiente
+
+- Imagen de fondo, colores e imágenes propias según el %.
+- Avisos de límite y de ritmo, e inicio con el sistema (siguen en la 1.x).
+- Probar en macOS y Linux.
+
+## Sistemas
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Estado | Probado | Compila, sin probar | Compila, sin probar |
+| Sin fijar | Detrás de las ventanas | Ventana normal | Ventana normal |
+| Sesión de Claude Code | `~/.claude/.credentials.json` | Archivo o llavero (solo lectura; la CLI la renueva) | `~/.claude/.credentials.json` |
+
+## Compilar
+
+```powershell
+dotnet publish src\Tokenizate.Avalonia -c Release -r win-x64 -o publish\v2
+```
+
+En lugar de `win-x64`: `osx-arm64` (Mac con chip M), `osx-x64` (Mac Intel) o `linux-x64`.
+
+`Tokenizate2 --offline` abre sin consultar nada; `--selftest` corre las pruebas; `--preview docs\v2 --demo` regenera las capturas.

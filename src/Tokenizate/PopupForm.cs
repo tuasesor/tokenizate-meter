@@ -40,7 +40,7 @@ public sealed class PopupForm : Form
     private readonly LinkLabel _dev;
     private bool _widgetVisible = true;
     private readonly ToolTip _tip = new() { InitialDelay = 200 };
-    private Mood.Level? _moodLevel;
+    private MoodLevel? _moodLevel;
 
     public event EventHandler? RefreshRequested;
     public event EventHandler? QuitRequested;
@@ -277,11 +277,11 @@ public sealed class PopupForm : Form
     {
         var sel = _snap is null ? null : Metrics.Selected(_snap, _settings.Metric);
         if (sel is null) { _mood.Visible = false; return; }
-        var level = Mood.For(sel.Percent);
+        var level = MoodScale.For(sel.Percent);
         if (level != _moodLevel)
         {
             var old = _mood.Image;
-            _mood.Image = Mood.Render(level, 88, SevenSegment.ColorFor(sel.Percent));
+            _mood.Image = Mood.Render(level, 88, UsageLevel.ColorFor(sel.Percent));
             old?.Dispose();
             _moodLevel = level;
         }
@@ -349,7 +349,7 @@ public sealed class PopupForm : Form
         var sel = s is null ? null : Metrics.Selected(s, metric);
         var other = s is null ? null : Metrics.Other(s, metric);
         double pct = sel?.Percent ?? 0;
-        var color = sel is null ? Muted : SevenSegment.ColorFor(pct);
+        var color = sel is null ? Muted : UsageLevel.ColorFor(pct);
 
         // Pantallita de reloj con el límite elegido + rótulo debajo
         var chip = new RectangleF(20, y, 104, 46);
@@ -376,7 +376,7 @@ public sealed class PopupForm : Form
 
         if (s is not null)
         {
-            if (s.FiveHour is { } f) { DrawLimit(g, f, SeverityColor(f.Severity) ?? SevenSegment.ColorFor(f.Percent), y, metric == Metrics.Session, LineIcons.Clock); y += 48; }
+            if (s.FiveHour is { } f) { DrawLimit(g, f, SeverityColor(f.Severity) ?? UsageLevel.ColorFor(f.Percent), y, metric == Metrics.Session, LineIcons.Clock); y += 48; }
             if (s.SevenDay is { } d)
             {
                 var pace = Pace.For(d, DateTimeOffset.Now);
@@ -519,7 +519,7 @@ public sealed class PopupForm : Form
         var limits = new[] { s.FiveHour, s.SevenDay }.Concat(s.PerModel).OfType<UsageLimit>().ToList();
         if (limits.Any(l => l.Percent >= 100)) return L.T("status.full");
         if (limits.Any(l => IsCritical(l.Severity) || l.Severity == "warning")) return L.T("status.near");
-        return SevenSegment.StatusFor(s.Worst);
+        return UsageLevel.StatusFor(s.Worst);
     }
 
     /// <summary>Subtítulo: lo que queda, o cuándo se reinicia si ya se agotó.</summary>

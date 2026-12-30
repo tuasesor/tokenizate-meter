@@ -40,8 +40,8 @@ public static class TrayIconRenderer
         }
         else
         {
-            var color = SevenSegment.ColorFor(percent.Value);
-            SevenSegment.DrawText(g, SevenSegment.TrayText(percent.Value), new RectangleF(2, 6, size - 4, size - 12), color, 0.12f, 0.10f);
+            var color = UsageLevel.ColorFor(percent.Value);
+            SevenSegment.DrawText(g, UsageLevel.TrayText(percent.Value), new RectangleF(2, 6, size - 4, size - 12), color, 0.12f, 0.10f);
         }
     }
 

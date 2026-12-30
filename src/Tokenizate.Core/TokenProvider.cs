@@ -12,6 +12,8 @@ namespace Tokenizate;
 ///   2) si sigue vencido, hace el refresh OAuth estándar igual que la CLI
 ///      (POST https://platform.claude.com/v1/oauth/token con el refreshToken y el client_id de Claude Code)
 ///      y escribe el resultado de vuelta en .credentials.json de forma atómica.
+/// En macOS Claude Code guarda la sesión en el llavero, no en el archivo: ahí solo se lee (con "security")
+/// y la renovación se deja siempre a la CLI, para no escribir en el llavero.
 /// Los tokens nunca se registran ni se muestran.
 /// </summary>
 public sealed class TokenProvider(HttpClient http)
@@ -52,13 +54,16 @@ public sealed class TokenProvider(HttpClient http)
 
     private static bool IsExpired(Creds c) => c.ExpiresAt is { } e && e - Margin <= DateTimeOffset.UtcNow;
 
+    private static bool HasFile => File.Exists(UsageClient.CredentialsPath);
+
     private static Creds? Read()
     {
-        var path = UsageClient.CredentialsPath;
-        if (!File.Exists(path)) return null;
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var json = HasFile ? File.ReadAllText(UsageClient.CredentialsPath)
+                : OperatingSystem.IsMacOS() ? ReadKeychain() : null;
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            using var doc = JsonDocument.Parse(json);
             if (!doc.RootElement.TryGetProperty("claudeAiOauth", out var o) || o.ValueKind != JsonValueKind.Object) return null;
             string? Str(string p) => o.TryGetProperty(p, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             DateTimeOffset? exp = o.TryGetProperty("expiresAt", out var e) && e.ValueKind == JsonValueKind.Number
@@ -69,6 +74,19 @@ public sealed class TokenProvider(HttpClient http)
             return new Creds(Str("accessToken"), Str("refreshToken"), exp, scopes);
         }
         catch (Exception) { return null; } // archivo a medio escribir: se reintenta en el siguiente ciclo
+    }
+
+    /// <summary>Sesión de Claude Code en el llavero de macOS (la primera vez macOS puede pedir permiso).</summary>
+    private static string? ReadKeychain()
+    {
+        var psi = new ProcessStartInfo("/usr/bin/security") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in new[] { "find-generic-password", "-s", "Claude Code-credentials", "-w" }) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi);
+        if (p is null) return null;
+        _ = p.StandardError.ReadToEndAsync();
+        var output = p.StandardOutput.ReadToEndAsync();
+        if (!p.WaitForExit(60_000)) { try { p.Kill(true); } catch { } return null; } // el usuario no contestó el permiso
+        return p.ExitCode == 0 ? output.GetAwaiter().GetResult() : null;
     }
 
     private static async Task RunCliStatusAsync(CancellationToken ct)
@@ -98,18 +116,25 @@ public sealed class TokenProvider(HttpClient http)
 
     private static string? FindClaude()
     {
-        var local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "claude.exe");
+        var name = OperatingSystem.IsWindows() ? "claude.exe" : "claude";
+        var local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", name);
         if (File.Exists(local)) return local;
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
-            var f = Path.Combine(dir.Trim(), "claude.exe");
+            var f = Path.Combine(dir.Trim(), name);
             if (File.Exists(f)) return f;
         }
+        // Una app abierta desde Finder o el escritorio no hereda el PATH de la terminal.
+        if (!OperatingSystem.IsWindows())
+            foreach (var f in new[] { "/opt/homebrew/bin/claude", "/usr/local/bin/claude" })
+                if (File.Exists(f)) return f;
         return null;
     }
 
     private async Task<string?> RefreshAsync(Creds c, CancellationToken ct)
     {
+        // Sin archivo (llavero de macOS) no habría dónde guardar el refresh token nuevo y se perdería la sesión.
+        if (!HasFile) return null;
         if (string.IsNullOrEmpty(c.RefreshToken)) return null;
         var body = new Dictionary<string, object>
         {
@@ -146,7 +171,16 @@ public sealed class TokenProvider(HttpClient http)
             o["scopes"] = new JsonArray(scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => (JsonNode)JsonValue.Create(s)!).ToArray());
 
         var tmp = path + ".tokenizate.tmp";
-        File.WriteAllText(tmp, root.ToJsonString());
-        File.Replace(tmp, path, null);
+        if (OperatingSystem.IsWindows())
+        {
+            File.WriteAllText(tmp, root.ToJsonString());
+            File.Replace(tmp, path, null);
+            return;
+        }
+        // El temporal nace con permisos 600, igual que el original: nunca queda legible para otros usuarios.
+        File.Delete(tmp);
+        var opts = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite };
+        using (var w = new StreamWriter(tmp, opts)) w.Write(root.ToJsonString());
+        File.Move(tmp, path, overwrite: true);
     }
 }

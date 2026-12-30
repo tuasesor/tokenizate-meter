@@ -46,6 +46,8 @@ public static class ProjectUsage
     private static void AddTokens(Dictionary<string, long> models, string model, long tokens) =>
         models[model] = models.GetValueOrDefault(model) + tokens;
 
+    private static string ThisMachine => OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "Mac" : "Linux";
+
     // ---------- Este equipo (misma lógica que el script de Python) ----------
 
     private static List<ProjectRow> ScanLocal(Dictionary<string, long> models, DateTimeOffset? modelsSince)
@@ -77,7 +79,7 @@ public static class ProjectUsage
                     w += r.Tokens;
                     if (d == today) t += r.Tokens;
                 }
-            if (w > 0) result.Add(new ProjectRow(name, "Windows", t, w));
+            if (w > 0) result.Add(new ProjectRow(name, ThisMachine, t, w));
         }
 
         // Los subagentes escriben en subcarpetas (<proyecto>/<sesión>/subagents/) y suelen usar otro modelo:
@@ -182,6 +184,7 @@ public static class ProjectUsage
 
     private static string FindSsh()
     {
+        if (!OperatingSystem.IsWindows()) return "ssh";
         var sys = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "OpenSSH", "ssh.exe");
         return File.Exists(sys) ? sys : "ssh";
     }
